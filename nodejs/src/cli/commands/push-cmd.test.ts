@@ -125,6 +125,43 @@ describe('runPush write paths', () => {
     process.exitCode = 0;
   });
 
+  it('sends an explicit Prod selection to both save and reindex despite the attached instance', async () => {
+    const harness = await createLocalProjectHarness();
+    const prod = '28e817e8-5dc8-4f2e-ab8b-82683cd363fd';
+    const requests: Array<{ url: string; body: unknown }> = [];
+    const baseFetch = createPlatformMockFetch();
+    const fetchFn: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('/workflow-bundle') || url.includes('/reindex')) {
+        requests.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
+      }
+      return baseFetch(input, init);
+    };
+    try {
+      writeValidEntityPackage(harness.projectDir);
+      const out = captureCliOutput();
+      try {
+        await runPush({ instance_id: prod }, { ...harness.cliOptions, fetch_fn: fetchFn });
+        expect(process.exitCode ?? 0).toBe(0);
+        expect(requests.find(x => x.url.includes('/workflow-bundle'))?.url).toContain(`instance_id=${prod}`);
+        expect(requests.find(x => x.url.includes('/reindex'))?.body).toEqual({ instance_id: prod });
+        expect(out.stdout).toContain(prod);
+      } finally { out.restore(); }
+    } finally { await harness.destroy(); }
+  });
+
+  it('refuses a missing instance before any save', async () => {
+    const harness = await createCliTestHarness({ instance_id: '' });
+    try {
+      const out = captureCliOutput();
+      try {
+        await runPush({}, harness.cliOptions);
+        expect(process.exitCode).toBe(1);
+        expect(out.stderr).toContain('Instance id is required for push');
+      } finally { out.restore(); }
+    } finally { await harness.destroy(); }
+  });
+
   it('exits 1 when project_id is missing', async () => {
     const harness = await createCliTestHarness({ project_id: '' });
     try {

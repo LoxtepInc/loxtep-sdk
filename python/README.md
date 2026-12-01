@@ -18,6 +18,12 @@ also a no-op stub.</sub>
 The namespace names, casing, and method names match the Node.js SDK — see
 **Parity with the Node.js SDK** at the bottom.
 
+Save a workflow to a selected Instance with
+`client.build.workflows.save_workflow_bundle(project_id, files, instance_id=instance_id)`.
+Then refresh that workspace with
+`client.workspace.projects.reindex(project_id, instance_id=instance_id)`.
+Both methods are also available on the async client.
+
 > **Stream bus:** `loxtep.rstreams` is a native Leo data-plane client (Kinesis
 > **write** + DynamoDB/S3 **read**). Enable it with `pip install loxtep[streams]`
 > and pass `streams=` (or set `LEO_*` env), or use `from_workspace()` after Node

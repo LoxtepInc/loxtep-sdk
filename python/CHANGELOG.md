@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add sync/async `workflows.save_workflow_bundle(..., instance_id=...)` and pass the
+  selected Instance through `projects.reindex(..., instance_id=...)`.
+
+## Unreleased
+
 ## [0.12.0] — 2026-11-28
 
 ### Added

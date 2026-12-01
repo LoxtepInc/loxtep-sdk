@@ -54,6 +54,12 @@ or with `client.build.workflows.patch_graph(workflow_id, project_id, { operation
 The same JSON file is the Python authoring path. There is no Python
 `defineDataWorkflow`.
 
+Bundle saves accept `instance_id` in Node's `save_workflow_bundle(project_id,
+{ files, instance_id })` and Python's `save_workflow_bundle(project_id, files,
+instance_id=...)`. Reindex the same workspace with Node's
+`workspace.projects.reindex(project_id, { instance_id })` or Python's
+`workspace.projects.reindex(project_id, instance_id=...)`.
+
 ## Top-level stream I/O
 
 Preferred write/read path — resolves deployment metadata automatically:

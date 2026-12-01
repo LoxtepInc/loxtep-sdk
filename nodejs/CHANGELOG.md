@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [0.15.1] - 2026-12-01
+
+### Fixed
+
+- `loxtep push --instance-id` overrides the attached Instance and carries that selection
+  through workflow-bundle save and workspace reindex. Push without a selected Instance
+  fails before saving. SDK bundle saves accept `instance_id` and otherwise use the
+  client's current Instance header; reindex accepts the same per-call selector.
+
 ## [0.15.0] - 2026-11-28
 
 ### Added

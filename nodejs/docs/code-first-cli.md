@@ -42,6 +42,10 @@ packages (Local → Cloud S3). When GitHub-bound, use `loxtep projects pull` /
 **`link` ≠ `attach`:** `link`/`clone` bind the **project**; `attach` binds a runtime
 **Instance** (`instance_id` + `api_url`).
 
+`loxtep push --instance-id <uuid>` selects the workspace for both bundle saves
+and reindexing, overriding the attached Instance. Without the flag, push uses
+the attached `instance_id`; it refuses to write if neither is provided.
+
 Many CLI commands (`generate`, `test`, `deploy`, `attach`) require that file and
 will exit with *"Run \`loxtep init\` first"* if it is missing (or run `clone` /
 `link` / `init --project-id` to create it for an existing project).

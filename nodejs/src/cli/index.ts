@@ -823,6 +823,7 @@ export async function runCli(argv: string[]): Promise<void> {
       case "push":
       await runPush({
           project_id: getArg("--project-id"),
+          instance_id: getArg("--instance-id"),
           workflow_id: getArg("--workflow-id"),
           dry_run: args.includes("--dry-run"),
           skip_reindex: args.includes("--skip-reindex"),

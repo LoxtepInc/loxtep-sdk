@@ -126,6 +126,8 @@ export function normalizeDeployResponse(raw: unknown): DeployResponse['data'] {
 export type CreateWorkflowInput = FlowCreateInput;
 
 export interface SaveWorkflowBundleInput {
+  /** Select the Instance whose workspace receives this bundle. */
+  instance_id?: string;
   files: Record<string, Record<string, unknown>>;
   dry_run?: boolean;
   /** Project-root schemas/{id}.json and contracts/{id}.json. */
