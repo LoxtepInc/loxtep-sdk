@@ -140,6 +140,12 @@ export function validateEntity(
   if (!valid) {
     return { valid: false, errors: mapAjvErrors(validator.errors) };
   }
+  // JSON Schema draft-07 cannot compare sibling numeric fields. Match the
+  // platform's semantic bounds check after the canonical shape validation.
+  const policy = (entity as { execution?: { dynamic_fanout?: { min?: number; max?: number } } })?.execution?.dynamic_fanout;
+  if (policy && (policy.min ?? 1) > (policy.max ?? 10)) {
+    return { valid: false, errors: [{ path: '/execution/dynamic_fanout', message: 'min must not exceed max' }] };
+  }
   return { valid: true };
 }
 

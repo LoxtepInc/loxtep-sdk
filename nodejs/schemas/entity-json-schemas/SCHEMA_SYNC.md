@@ -4,7 +4,7 @@ These JSON Schema draft-07 files are byte-identical copies of the Loxtep platfor
 single entity-schema source, used by `loxtep lint` and `validateEntity()`.
 
 **Source:** `LoxtepInc/loxtep` `platform-backend/_core/src/workspace/entity-json-schemas/`
-**Pinned commit:** `4ebe63a83c94e78d395fa5ccb84b03d06445397d` (git blob ids per file in `SOURCE.json`)
+**Pinned commit:** `e93d0236c49234d395ff3684dbcd11961fc13eb2` (git blob ids per file in `SOURCE.json`)
 
 **Sync** (from `nodejs/`, with a loxtep checkout at the commit to pin):
 

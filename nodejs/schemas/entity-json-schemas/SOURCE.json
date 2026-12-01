@@ -1,12 +1,12 @@
 {
   "repository": "LoxtepInc/loxtep",
   "path": "platform-backend/_core/src/workspace/entity-json-schemas",
-  "commit": "4ebe63a83c94e78d395fa5ccb84b03d06445397d",
+  "commit": "e93d0236c49234d395ff3684dbcd11961fc13eb2",
   "files": {
     "agent.json": "894158338a8bd3b08b7a042006be0d669aa0fe56",
     "approval.json": "37cad8aff6e250be2bc8ccb966d97018d48f0663",
     "connection-bindings-manifest.json": "908ee602cc955964bac71fb580b8898d2f3dc491",
-    "connection.json": "ed07c9e796dfaa07d58fc91d6c61d3621d4811e0",
+    "connection.json": "e0ed309769e710fe81e0ac68da663994c0e1f125",
     "connector.json": "712b7f7abb0c06aecd29a76b667950a0eda070d7",
     "container.json": "3b5b3a51d4f27645e3db2e8e2992aeee984de5ee",
     "contract.json": "04fec0f7f4c26890e8163d88770a5613316b245d",
@@ -21,7 +21,7 @@
     "projection.json": "7cd7364771a91ffb7c8ede694b2782b92146b2b4",
     "quality-rule.json": "be2998498fbf1461698ab1cd1031a5779436900d",
     "schema.json": "38940cc4e8b59a70cf44699459af0b8a09f0fc52",
-    "transformation.json": "0cebe75ad8c1266cff80fe4713c9bf223c4015ec",
+    "transformation.json": "64944ef9baa5f26f2d29eaa142ac55de6e2fb353",
     "validation.json": "c0460173e453d284fb2dc8497b319fa2dbfc6c1c",
     "webhook-ingress-bindings-manifest.json": "8265dc80294b986cc57e4fc355e8af29db142fa0",
     "workflow-graph.json": "9715eea18965bea97fc5546edb4b37629c77315b",
