@@ -113,7 +113,7 @@ export function createProjectsApi(http: LoxtepHttpClient): {
   apply_template: (project_id: string, body: ApplyTemplateInput) => Promise<ApplyTemplateResult>;
   repository: (project_id: string) => Promise<RepositoryBinding>;
   /** POST /workflows/projects/:id/reindex — refresh customer_workspace_entity_index. */
-  reindex: (project_id: string) => Promise<unknown>;
+  reindex: (project_id: string, options?: { instance_id?: string }) => Promise<unknown>;
   /** POST /workflows/projects/:id/export — S3 workspace export for unbound clone. */
   export_workspace: (
     project_id: string,
@@ -205,10 +205,11 @@ export function createProjectsApi(http: LoxtepHttpClient): {
       };
     },
 
-    async reindex(project_id: string): Promise<unknown> {
+    async reindex(project_id: string, options?: { instance_id?: string }): Promise<unknown> {
+      const instance_id = options?.instance_id?.trim() || http.getDefaultHeader('x-loxtep-instance-id');
       const res = await http.post<{ success: true; data?: unknown }>(
         `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/reindex`,
-        {}
+        instance_id ? { instance_id } : {}
       );
       return res.data ?? res;
     },

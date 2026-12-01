@@ -242,7 +242,7 @@ class ProjectsApi:
             "last_sync_at": p.get("github_last_sync_at", ""),
         }
 
-    def reindex(self, project_id: str) -> Any:
+    def reindex(self, project_id: str, *, instance_id: Optional[str] = None) -> Any:
         """POST /workflows/projects/:id/reindex — refresh customer_workspace_entity_index.
 
         Required after `save_workflow_bundle`/direct S3 writes before `deploy` will see
@@ -250,7 +250,7 @@ class ProjectsApi:
         and a bundle save alone doesn't refresh it.
         """
         path = f"{PROJECTS_BASE}/{quote(project_id)}/reindex"
-        res = self._http.post(path, {})
+        res = self._http.post(path, {"instance_id": instance_id.strip()} if instance_id and instance_id.strip() else {})
         return _data(res)
 
     def github_pull(
@@ -444,13 +444,13 @@ class AsyncProjectsApi:
             "last_sync_at": p.get("github_last_sync_at", ""),
         }
 
-    async def reindex(self, project_id: str) -> Any:
+    async def reindex(self, project_id: str, *, instance_id: Optional[str] = None) -> Any:
         """POST /workflows/projects/:id/reindex — refresh customer_workspace_entity_index.
 
         See ``ProjectsApi.reindex`` for why this is needed before ``deploy``.
         """
         path = f"{PROJECTS_BASE}/{quote(project_id)}/reindex"
-        res = await self._http.post(path, {})
+        res = await self._http.post(path, {"instance_id": instance_id.strip()} if instance_id and instance_id.strip() else {})
         return _data(res)
 
     async def github_pull(

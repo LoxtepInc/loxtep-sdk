@@ -21,6 +21,7 @@ export interface PushCmdOptions {
   customerMcpPath?: string;
   debug?: boolean;
   cwd?: string;
+  fetch_fn?: typeof fetch;
 }
 
 /** @deprecated Prefer `../../client/workspace-package.js` — re-exported for existing imports. */
@@ -52,6 +53,7 @@ export function formatPushError(err: unknown): string {
 export async function runPush(
   params: {
     project_id?: string;
+    instance_id?: string;
     workflow_id?: string;
     dry_run?: boolean;
     skip_reindex?: boolean;
@@ -65,6 +67,13 @@ export async function runPush(
   const projectId = params.project_id ?? config.project_id;
   if (!projectId) {
     console.error('Missing project_id. Run `loxtep init` and attach a project first.');
+    process.exitCode = 1;
+    return;
+  }
+
+  const instanceId = (params.instance_id ?? config.instance_id)?.trim();
+  if (!instanceId) {
+    console.error('Instance id is required for push. Pass --instance-id or run `loxtep attach`.');
     process.exitCode = 1;
     return;
   }
@@ -113,6 +122,7 @@ export async function runPush(
     try {
       console.error(`Pushing workflow ${workflowId}…`);
       await client.build.workflows.save_workflow_bundle(projectId, {
+        instance_id: instanceId,
         files,
         dry_run: false,
         ...(includeProjectFiles ? { project_files: projectFiles } : {}),
@@ -135,7 +145,7 @@ export async function runPush(
   if (!params.dry_run && !params.skip_reindex && failed.length === 0) {
     console.error('Reindexing project workspace…');
     try {
-      reindex = await client.workspace.projects.reindex(projectId);
+      reindex = await client.workspace.projects.reindex(projectId, { instance_id: instanceId });
     } catch (err) {
       console.error(
         `Warning: reindex failed (${err instanceof Error ? err.message : String(err)}). Deploy may need a moment or a manual reindex.`
@@ -147,6 +157,7 @@ export async function runPush(
     JSON.stringify(
       {
         project_id: projectId,
+        instance_id: instanceId,
         pushed: results,
         reindex,
         dry_run: params.dry_run ?? false,

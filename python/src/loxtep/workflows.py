@@ -170,6 +170,18 @@ class WorkflowsApi:
         res = self._http.get(path)
         return _data(res)
 
+    def save_workflow_bundle(
+        self, project_id: str, files: dict[str, dict[str, Any]], *,
+        instance_id: Optional[str] = None, dry_run: bool = False,
+        project_files: Optional[dict[str, dict[str, Any]]] = None,
+    ) -> dict[str, Any]:
+        """Save a declarative bundle to the selected Instance workspace."""
+        query = _query_string({"instance_id": (instance_id or "").strip() or None})
+        body: dict[str, Any] = {"files": files, "dry_run": dry_run}
+        if project_files is not None:
+            body["project_files"] = project_files
+        return _data(self._http.post(f"{PROJECTS_BASE}/{quote(project_id)}/workflow-bundle{query}", body))
+
     def deploy(
         self,
         project_id: str,
@@ -368,6 +380,18 @@ class AsyncWorkflowsApi:
         path = f"{WORKFLOWS_BASE}/{quote(workflow_id)}/graph{qs}"
         res = await self._http.get(path)
         return _data(res)
+
+    async def save_workflow_bundle(
+        self, project_id: str, files: dict[str, dict[str, Any]], *,
+        instance_id: Optional[str] = None, dry_run: bool = False,
+        project_files: Optional[dict[str, dict[str, Any]]] = None,
+    ) -> dict[str, Any]:
+        """Save a declarative bundle to the selected Instance workspace."""
+        query = _query_string({"instance_id": (instance_id or "").strip() or None})
+        body: dict[str, Any] = {"files": files, "dry_run": dry_run}
+        if project_files is not None:
+            body["project_files"] = project_files
+        return _data(await self._http.post(f"{PROJECTS_BASE}/{quote(project_id)}/workflow-bundle{query}", body))
 
     async def deploy(
         self,

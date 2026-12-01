@@ -393,8 +393,10 @@ export function createWorkflowsApi(
       project_id: string,
       input: SaveWorkflowBundleInput,
     ): Promise<SaveWorkflowBundleResult> {
+      const instance_id = input.instance_id?.trim() || http.getDefaultHeader('x-loxtep-instance-id');
+      const qs = buildQueryString({ instance_id });
       const res = await http.post<SaveWorkflowBundleResponse>(
-        `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/workflow-bundle`,
+        `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/workflow-bundle${qs}`,
         {
           files: input.files,
           dry_run: input.dry_run ?? false,

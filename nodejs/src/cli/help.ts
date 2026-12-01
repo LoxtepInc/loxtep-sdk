@@ -79,7 +79,7 @@ Build & deploy
                      Modes: default is durable/recommended; fast may cost more; volume has delivery lag
   lint [--workflow <id>]
                      Validate local entity JSON (schemas, relationships, unique names)
-  push [--workflow-id <id>] [--dry-run] [--skip-reindex]
+  push [--instance-id <id>] [--workflow-id <id>] [--dry-run] [--skip-reindex]
                      Lint selected packages, then upload via save_workflow_bundle + reindex
   bundle save [--file .loxtep/sdk-ingest-bundle.json] [--dry-run]
                      Persist a workflow entity bundle JSON to the project workspace
