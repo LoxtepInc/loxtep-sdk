@@ -285,3 +285,29 @@ Credentials live in `./.loxtep/credentials.json`; workspace config lives in
 - [Quick Reference](./quick-reference.md) — SDK + CLI cheat sheet
 - [SDK README](../README.md) — full CLI command table
 - [AGENTS.md](../AGENTS.md) — agent-oriented contract for CLI + MCP
+
+### Dynamic fanout per fixed partition
+
+On an existing node, `execution.dynamic_fanout` enables queue-lag-based scaling:
+
+```json
+{
+  "execution": {
+    "mode": "partitioning",
+    "partition_count": 2,
+    "key": "mongodb_document_id",
+    "dynamic_fanout": { "enabled": true }
+  }
+}
+```
+
+Optional parameters default to `min: 1`, `max: 10`, `queue_position: 2`.
+Each partition selects `clamp(floor(queue_lag_hours * queue_position), min, max)`
+when its next parent cycle starts, through the existing runtime SDK hook. Counts
+include the parent; the native maximum is 20 per partition. Children inherit the
+cycle's count. Missing lag selects the minimum. `instances` and enabled dynamic
+fanout are mutually exclusive. Each partition retains its own checkpoint; this
+policy does not change ownership layout or checkpoint cadence. Changing partition
+count/key still requires the native transition. The same policy supports standalone
+`mode: "fanout"` with one checkpoint. Ordinary save/deploy never resets cursors.
+These are customer configuration types; no runtime SDK execution code is changed.

@@ -50,7 +50,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "Logical environment (stage, prod, dev, …). Preferred over hard-coded instance UUIDs in git."
+            "description": "Logical environment (stage, prod, dev, \u2026). Preferred over hard-coded instance UUIDs in git."
           },
           "instance_id": {
             "type": "string",
@@ -95,7 +95,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "Logical environment (stage, prod, dev, …). Preferred over hard-coded instance UUIDs in git."
+            "description": "Logical environment (stage, prod, dev, \u2026). Preferred over hard-coded instance UUIDs in git."
           },
           "instance_id": {
             "type": "string",
@@ -240,7 +240,7 @@
       "type": "object",
       "additionalProperties": true,
       "default": {},
-      "description": "Connection configuration (non-sensitive settings: auth/transport, trigger ids, data_path). Outbound write policy (table, write_mode, upsert primary_key, batch sizes, conflict_update, etc.) belongs on delivery_config — not here. configuration.data_path and ingestion_config.data_path are the same record path; when both are set they must match. parent_poll.data_path is only the parent catalog.",
+      "description": "Connection configuration (non-sensitive settings: auth/transport, trigger ids, data_path). Outbound write policy (table, write_mode, upsert primary_key, batch sizes, conflict_update, etc.) belongs on delivery_config \u2014 not here. configuration.data_path and ingestion_config.data_path are the same record path; when both are set they must match. parent_poll.data_path is only the parent catalog.",
       "properties": {
         "data_path": {
           "type": "string",
@@ -319,7 +319,7 @@
       "properties": {
         "schedule": {
           "type": ["string", "null"],
-          "description": "Cron expression (LeoCron `time`) or platform-supported schedule string for this connection's registered bot. Distinct from `polling_interval_ms`, which is a millisecond gap for application-level throttling between requests—not the Leo schedule field."
+          "description": "Cron expression (LeoCron `time`) or platform-supported schedule string for this connection's registered bot. Distinct from `polling_interval_ms`, which is a millisecond gap for application-level throttling between requests\u2014not the Leo schedule field."
         },
         "primary_key": {
           "type": "array",
@@ -757,12 +757,124 @@
                         "maxLength": 256,
                         "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*$"
                       },
-                      "description": "Dot paths rooted at the event payload. Selected values must be strings or finite numbers; the native fanout hash receives the selected tuple."
+                      "description": "Dot paths rooted at the event payload. Selected JSON values retain their types for fixed ownership. Equal selected keys stay on the same worker."
+                    },
+                    "on_missing": {
+                      "type": "string",
+                      "enum": ["error", "event_id"],
+                      "description": "Missing or unusable selected fields fail the invocation by default. event_id instead assigns the record using its real queue event ID, leaving validation or disposition to the handler."
                     }
                   }
                 }
               ],
-              "description": "Native eventPartition callback selector. Lookup requires mongodb_document_id; transformations can select event_id or payload fields."
+              "description": "Stable event or payload-field selector, independent of connector and node type."
+            },
+            "dynamic_fanout": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled"],
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Enable dynamic fanout. Omitted or false keeps fixed execution.",
+                  "const": false
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 1,
+                  "description": "Minimum total invocations per partition, including the parent."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 10,
+                  "description": "Maximum total invocations per partition, including the parent. Must be at least min."
+                },
+                "queue_position": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 2,
+                  "description": "Invocations per hour of source queue-position lag, rounded down and bounded by min/max. Default 2."
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["mode", "key", "dynamic_fanout"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "fanout"
+            },
+            "key": {
+              "oneOf": [
+                {
+                  "enum": ["event_id", "mongodb_document_id"]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fields"],
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*$"
+                      },
+                      "description": "Dot paths rooted at the event payload. Selected JSON values retain their types for fixed ownership. Equal selected keys stay on the same worker."
+                    },
+                    "on_missing": {
+                      "type": "string",
+                      "enum": ["error", "event_id"],
+                      "description": "Missing or unusable selected fields fail the invocation by default. event_id instead assigns the record using its real queue event ID, leaving validation or disposition to the handler."
+                    }
+                  }
+                }
+              ],
+              "description": "Stable event or payload-field selector, independent of connector and node type."
+            },
+            "dynamic_fanout": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled"],
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Enable dynamic fanout. Omitted or false keeps fixed execution.",
+                  "const": true
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 1,
+                  "description": "Minimum total invocations per partition, including the parent."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 10,
+                  "description": "Maximum total invocations per partition, including the parent. Must be at least min."
+                },
+                "queue_position": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 2,
+                  "description": "Invocations per hour of source queue-position lag, rounded down and bounded by min/max. Default 2."
+                }
+              }
             }
           }
         },
@@ -774,81 +886,168 @@
             "mode": {
               "const": "partitioning"
             },
+            "instances": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Fanout invocations per fixed partition, INCLUDING that partition's parent. Omitted means one. Invocations converge only to their partition's checkpoint; partition ownership and checkpoint cadence are unchanged."
+            },
             "partition_count": {
               "type": "integer",
               "minimum": 1,
               "maximum": 256,
-              "description": "Fixed native MongoDB lookup workers. Each owns its own checkpoint and scans the input stream; scans are not unique processed input."
+              "description": "Fixed stream workers with independent checkpoints and stable key ownership. Each worker scans the source; scans are not unique processed input."
             },
             "key": {
-              "const": "mongodb_document_id",
-              "description": "Existing SHA-256 database + collection + _id ownership. No custom partition algorithm."
+              "oneOf": [
+                {
+                  "enum": ["event_id", "mongodb_document_id"]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fields"],
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*$"
+                      },
+                      "description": "Dot paths rooted at the event payload. Selected JSON values retain their types for fixed ownership. Equal selected keys stay on the same worker."
+                    },
+                    "on_missing": {
+                      "type": "string",
+                      "enum": ["error", "event_id"],
+                      "description": "Missing or unusable selected fields fail the invocation by default. event_id instead assigns the record using its real queue event ID, leaving validation or disposition to the handler."
+                    }
+                  }
+                }
+              ],
+              "description": "Stable event or payload-field selector, independent of connector and node type."
+            },
+            "dynamic_fanout": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled"],
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Enable dynamic fanout. Omitted or false keeps fixed execution.",
+                  "const": false
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 1,
+                  "description": "Minimum total invocations per partition, including the parent."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 10,
+                  "description": "Maximum total invocations per partition, including the parent. Must be at least min."
+                },
+                "queue_position": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 2,
+                  "description": "Invocations per hour of source queue-position lag, rounded down and bounded by min/max. Default 2."
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["mode", "partition_count", "key", "dynamic_fanout"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "partitioning"
+            },
+            "partition_count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 256,
+              "description": "Fixed stream workers with independent checkpoints and stable key ownership. Each worker scans the source; scans are not unique processed input."
+            },
+            "key": {
+              "oneOf": [
+                {
+                  "enum": ["event_id", "mongodb_document_id"]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fields"],
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*$"
+                      },
+                      "description": "Dot paths rooted at the event payload. Selected JSON values retain their types for fixed ownership. Equal selected keys stay on the same worker."
+                    },
+                    "on_missing": {
+                      "type": "string",
+                      "enum": ["error", "event_id"],
+                      "description": "Missing or unusable selected fields fail the invocation by default. event_id instead assigns the record using its real queue event ID, leaving validation or disposition to the handler."
+                    }
+                  }
+                }
+              ],
+              "description": "Stable event or payload-field selector, independent of connector and node type."
+            },
+            "dynamic_fanout": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled"],
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Enable dynamic fanout. Omitted or false keeps fixed execution.",
+                  "const": true
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 1,
+                  "description": "Minimum total invocations per partition, including the parent."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "default": 10,
+                  "description": "Maximum total invocations per partition, including the parent. Must be at least min."
+                },
+                "queue_position": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 2,
+                  "description": "Invocations per hour of source queue-position lag, rounded down and bounded by min/max. Default 2."
+                }
+              }
             }
           }
         }
       ]
     }
   },
-  "additionalProperties": false,
-  "allOf": [
-    {
-      "if": {
-        "required": ["execution"],
-        "properties": {
-          "execution": {
-            "required": ["mode"],
-            "properties": {
-              "mode": {
-                "enum": ["fanout", "partitioning"]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "required": ["type", "configuration"],
-        "properties": {
-          "type": {
-            "enum": ["mongodb", "mongodb-source"]
-          },
-          "configuration": {
-            "type": "object",
-            "required": ["cdc_stage"],
-            "properties": {
-              "cdc_stage": {
-                "const": "lookup"
-              },
-              "connector_mode": {
-                "not": {
-                  "const": "outbound"
-                }
-              },
-              "transfer_mechanism": {
-                "not": {
-                  "enum": ["validation", "quality_rule"]
-                }
-              }
-            }
-          },
-          "execution": {
-            "properties": {
-              "key": {
-                "const": "mongodb_document_id"
-              }
-            }
-          },
-          "connector_mode": {
-            "not": {
-              "const": "outbound"
-            }
-          },
-          "transfer_mechanism": {
-            "not": {
-              "enum": ["validation", "quality_rule"]
-            }
-          }
-        }
-      }
-    }
-  ]
+  "additionalProperties": false
 }
