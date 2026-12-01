@@ -19,19 +19,26 @@ type DynamicInstances = {
   instances?: never;
   dynamic_fanout: DynamicFanoutConfig & { enabled: true };
 };
-type FixedPolicy = { dynamic_fanout?: DynamicFanoutConfig & { enabled: false } };
+type FixedPolicy = {
+  dynamic_fanout?: DynamicFanoutConfig & { enabled: false };
+};
 
 /** Canonical node execution configuration; execution remains owned by the native runtime. */
 export type NodeExecutionConfig =
   | { mode: "single" }
-  | ({ mode: "fanout"; key: NodeExecutionKey } &
-      (DynamicInstances | ({ instances: number } & FixedPolicy)))
+  | ({ mode: "fanout"; key: NodeExecutionKey } & (
+      | DynamicInstances
+      | ({ instances: number } & FixedPolicy)
+    ))
   | ({
       mode: "partitioning";
       /** Fixed stream workers, each with its own checkpoint. Integer 1–256. */
       partition_count: number;
       key: NodeExecutionKey;
-    } & (DynamicInstances | ({
-      /** Fanout invocations per partition INCLUDING its parent. Integer 1–20; default 1. */
-      instances?: number;
-    } & FixedPolicy)));
+    } & (
+      | DynamicInstances
+      | ({
+          /** Fanout invocations per partition INCLUDING its parent. Integer 1–20; default 1. */
+          instances?: number;
+        } & FixedPolicy)
+    ));

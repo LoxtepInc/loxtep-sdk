@@ -11,11 +11,11 @@
  * `node_modules` when the SDK was imported as a library rather than run as the CLI).
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { EntityType, ENTITY_SCHEMA_FILES } from './types.js';
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { EntityType, ENTITY_SCHEMA_FILES } from "./types.js";
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CJS interop, see comment above.
-import ajvLoader = require('./ajv-loader.cjs');
+import ajvLoader = require("./ajv-loader.cjs");
 
 type AjvErrorObject = {
   instancePath?: string;
@@ -40,7 +40,11 @@ type AjvConstructor = new (opts?: {
   validateFormats?: boolean;
 }) => AjvInstance;
 
-const { Ajv: AjvCtor, addFormats, packageRoot } = ajvLoader as {
+const {
+  Ajv: AjvCtor,
+  addFormats,
+  packageRoot,
+} = ajvLoader as {
   Ajv: AjvConstructor;
   addFormats: (ajv: AjvInstance) => void;
   packageRoot: string;
@@ -61,8 +65,8 @@ let ajvInstance: AjvInstance | null = null;
 const validatorCache = new Map<EntityType, ValidateFunction>();
 
 function resolveSchemasDir(): string {
-  const dir = join(packageRoot, 'schemas', 'entity-json-schemas');
-  if (existsSync(join(dir, 'workflow.json'))) {
+  const dir = join(packageRoot, "schemas", "entity-json-schemas");
+  if (existsSync(join(dir, "workflow.json"))) {
     return dir;
   }
   throw new Error(`Entity JSON schemas not found. Expected ${dir}`);
@@ -80,8 +84,10 @@ function getAjv(): AjvInstance {
     // Register all shipped schemas so $ref (e.g. odps-product) resolves.
     const schemasDir = resolveSchemasDir();
     for (const file of readdirSync(schemasDir)) {
-      if (!file.endsWith('.json')) continue;
-      const schema = JSON.parse(readFileSync(join(schemasDir, file), 'utf8')) as {
+      if (!file.endsWith(".json")) continue;
+      const schema = JSON.parse(
+        readFileSync(join(schemasDir, file), "utf8"),
+      ) as {
         $id?: string;
       };
       if (!schema.$id) continue;
@@ -99,7 +105,7 @@ export function loadSchema(entityType: EntityType): object {
     throw new Error(`No schema defined for entity type: ${entityType}`);
   }
   const path = join(resolveSchemasDir(), file);
-  return JSON.parse(readFileSync(path, 'utf8')) as object;
+  return JSON.parse(readFileSync(path, "utf8")) as object;
 }
 
 export function getValidator(entityType: EntityType): ValidateFunction {
@@ -119,11 +125,13 @@ export function getValidator(entityType: EntityType): ValidateFunction {
   return validator;
 }
 
-function mapAjvErrors(errors: AjvErrorObject[] | null | undefined): EntityValidationError[] {
+function mapAjvErrors(
+  errors: AjvErrorObject[] | null | undefined,
+): EntityValidationError[] {
   if (!errors?.length) return [];
-  return errors.map(err => ({
-    path: err.instancePath || err.schemaPath || '',
-    message: err.message || 'Validation error',
+  return errors.map((err) => ({
+    path: err.instancePath || err.schemaPath || "",
+    message: err.message || "Validation error",
     params: err.params,
   }));
 }
@@ -133,7 +141,7 @@ function mapAjvErrors(errors: AjvErrorObject[] | null | undefined): EntityValida
  */
 export function validateEntity(
   entityType: EntityType,
-  entity: unknown
+  entity: unknown,
 ): EntityValidationResult {
   const validator = getValidator(entityType);
   const valid = validator(entity);
@@ -142,9 +150,21 @@ export function validateEntity(
   }
   // JSON Schema draft-07 cannot compare sibling numeric fields. Match the
   // platform's semantic bounds check after the canonical shape validation.
-  const policy = (entity as { execution?: { dynamic_fanout?: { min?: number; max?: number } } })?.execution?.dynamic_fanout;
+  const policy = (
+    entity as {
+      execution?: { dynamic_fanout?: { min?: number; max?: number } };
+    }
+  )?.execution?.dynamic_fanout;
   if (policy && (policy.min ?? 1) > (policy.max ?? 10)) {
-    return { valid: false, errors: [{ path: '/execution/dynamic_fanout', message: 'min must not exceed max' }] };
+    return {
+      valid: false,
+      errors: [
+        {
+          path: "/execution/dynamic_fanout",
+          message: "min must not exceed max",
+        },
+      ],
+    };
   }
   return { valid: true };
 }
@@ -152,11 +172,16 @@ export function validateEntity(
 /**
  * Validate and throw if invalid.
  */
-export function validateEntityOrThrow(entityType: EntityType, entity: unknown): void {
+export function validateEntityOrThrow(
+  entityType: EntityType,
+  entity: unknown,
+): void {
   const result = validateEntity(entityType, entity);
   if (!result.valid) {
-    const msg = result.errors?.map(e => `${e.path}: ${e.message}`).join(', ');
-    throw new Error(`Entity validation failed for ${entityType}: ${msg || 'Unknown error'}`);
+    const msg = result.errors?.map((e) => `${e.path}: ${e.message}`).join(", ");
+    throw new Error(
+      `Entity validation failed for ${entityType}: ${msg || "Unknown error"}`,
+    );
   }
 }
 
