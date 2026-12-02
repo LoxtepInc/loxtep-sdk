@@ -303,8 +303,9 @@ It returns the design-time project inventory for that **project + Instance** pai
 require explicit `project_id` / `instance_id` on each operation — the resource is the
 read-first projection, not a substitute for scope on writes.
 
-**CLI parity:** `loxtep attach` and `loxtep whoami` should show the same Instance pin
-Studio uses. Deploy with `--expected-environment-key` when you need fail-closed checks
+**Instance copies:** each Instance holds its own copy of a project. `loxtep attach`
+chooses the Instance this checkout pushes, pulls and deploys to; `loxtep whoami`
+shows it. Studio shows the same copy when that Instance is selected there. Deploy with `--expected-environment-key` when you need fail-closed checks
 against `metadata.environment_key` on that Instance.
 
 Example (call tool **`loxtep_connect`**, not `loxtep_connectors`):

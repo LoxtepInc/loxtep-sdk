@@ -243,7 +243,7 @@ async function resolveInstance(client: LoxtepClient, instanceId?: string): Promi
       })
       .join('\n');
     throw new Error(
-      'Multiple Instances found in your organization. Pin the same Instance Studio uses for this project:\n' +
+      'Multiple Instances found in your organization. Choose the Instance to push, pull and deploy to:\n' +
         '  loxtep attach --instance <id>\n' +
         'Instances:\n' +
         ids

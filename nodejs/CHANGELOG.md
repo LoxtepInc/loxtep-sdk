@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [0.15.2] - 2026-12-02
+
+### Fixed
+
+- `loxtep whoami` shows the attached Instance's name and says that push, pull and deploy
+  use that Instance's copy of the project, the same copy Studio shows when that Instance
+  is selected. `loxtep attach`, help and the workflows error say which Instance you push,
+  pull and deploy to.
+
 ## [0.15.1] - 2026-12-01
 
 ### Fixed
