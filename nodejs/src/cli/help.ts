@@ -26,7 +26,7 @@ Workspace
                      Bind a cloud project to a local directory (writes .loxtep/project.json;
                      upserts ~/.loxtep/workspaces.json). Alias: projects link. Not attach.
   attach [--instance <id>]
-                     Bind workspace to the same Instance Studio uses (writes instance_id + api_url)
+                     Bind workspace to the Instance you push, pull and deploy to (writes instance_id + api_url)
   status [--json]    Cwd-first project workspace status (local / cloud / deployed)
                      Distinct from observe status (runtime bots/queues)
   generate           Emit typed workspace artifact (.loxtep/generated/index.ts)

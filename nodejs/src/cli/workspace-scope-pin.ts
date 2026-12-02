@@ -13,6 +13,8 @@ export interface WorkspaceScopePin {
   project_id: string;
   organization_id: string | null;
   instance_id: string | null;
+  /** Instance display name from the API, when it could be fetched. */
+  instance_name: string | null;
   environment_key: string | null;
   attached: boolean;
 }
@@ -31,10 +33,12 @@ export async function resolveWorkspaceScopePin(
   const attached = !!(instanceId && apiUrl);
 
   let environment_key: string | null = null;
+  let instance_name: string | null = null;
   if (instanceId) {
     try {
       const instance = await client.workspace.instances.get(instanceId);
       environment_key = resolveEnvironmentKey(instance);
+      instance_name = instance.name?.trim() || null;
     } catch {
       // Non-fatal — instance_id from project.json is still useful.
     }
@@ -44,6 +48,7 @@ export async function resolveWorkspaceScopePin(
     project_id: project.project_id,
     organization_id: project.organization_id?.trim() || null,
     instance_id: instanceId,
+    instance_name,
     environment_key,
     attached,
   };
@@ -62,10 +67,14 @@ export function formatWorkspaceScopePinLines(pin: WorkspaceScopePin): string[] {
     lines.push(
       `  MCP: ${WORKSPACE_CONTEXT_URI}?project_id=${pin.project_id}&instance_id=${pin.instance_id}`
     );
-    lines.push('  CLI attach must pin the same Instance as Studio.');
+    if (pin.instance_name) lines.push(`  Instance name: ${pin.instance_name}`);
+    lines.push(
+      `  Push, pull and deploy use this Instance's copy of the project. ` +
+        `Studio shows the same copy when you select ${pin.instance_name ?? 'this Instance'}.`
+    );
   } else {
     lines.push('  Instance: (not attached — run `loxtep attach --instance <id>`)');
-    lines.push('  Pin the same Instance Studio uses for this project.');
+    lines.push('  Attach the Instance you want to push, pull and deploy to.');
   }
   return lines;
 }

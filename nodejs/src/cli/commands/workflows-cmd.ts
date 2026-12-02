@@ -116,7 +116,7 @@ export async function runWorkflowsDeploy(
   const instanceId = (params.instance_id && params.instance_id.trim()) || config.instance_id;
   if (!instanceId) {
     console.error(
-      'Missing Instance id. Pass --instance-id <id> for the Instance you are deploying to, or run `loxtep attach` so .loxtep/project.json pins the same Instance as Studio. Soft prefer is not supported.'
+      'Missing Instance id. Pass --instance-id <id> for the Instance you are deploying to, or run `loxtep attach` so .loxtep/project.json names it. Soft prefer is not supported.'
     );
     process.exitCode = 1;
     return;
