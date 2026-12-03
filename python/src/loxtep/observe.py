@@ -9,6 +9,18 @@ from .http_client import AsyncLoxtepHttpClient, LoxtepHttpClient
 
 OBSERVE_BOTS = "/observe/bots"
 OBSERVE_STREAM_CONFIG = "/observe/stream-config"
+OBSERVE_RANGES = frozenset({"minute_15", "hour", "hour_6", "day", "week"})
+
+
+def observe_bots_path(range: str | None = None) -> str:
+    """GET /observe/bots path. Omitted range is the API default, last 15 minutes."""
+    if range is None or range == "":
+        return OBSERVE_BOTS
+    if range not in OBSERVE_RANGES:
+        raise ValueError(
+            f'Unknown observe range "{range}". Use minute_15, hour, hour_6, day, or week.'
+        )
+    return f"{OBSERVE_BOTS}?range={range}"
 
 
 def _data(res: Any) -> Any:
@@ -21,9 +33,9 @@ class ObserveApi:
     def __init__(self, http: LoxtepHttpClient) -> None:
         self._http = http
 
-    def status(self) -> Any:
+    def status(self, range: str | None = None) -> Any:
         """GET /observe/bots. Returns backend-defined shape (e.g. list of bots)."""
-        res = self._http.get(OBSERVE_BOTS)
+        res = self._http.get(observe_bots_path(range))
         return _data(res)
 
     def stream_config(self) -> Any:
@@ -38,9 +50,9 @@ class AsyncObserveApi:
     def __init__(self, http: AsyncLoxtepHttpClient) -> None:
         self._http = http
 
-    async def status(self) -> Any:
+    async def status(self, range: str | None = None) -> Any:
         """GET /observe/bots."""
-        res = await self._http.get(OBSERVE_BOTS)
+        res = await self._http.get(observe_bots_path(range))
         return _data(res)
 
     async def stream_config(self) -> Any:

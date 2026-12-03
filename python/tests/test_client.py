@@ -205,6 +205,22 @@ def test_observe_status_returns_data():
         mock_get.return_value = {"success": True, "data": {"bots": []}}
         result = client.observe.status()
     assert result == {"bots": []}
+    mock_get.assert_called_once_with("/observe/bots")
+    client.close()
+
+
+def test_observe_status_passes_range_and_rejects_minute_5():
+    client = LoxtepClient(api_url="https://api.example.com")
+    with patch.object(client._http, "get") as mock_get:
+        mock_get.return_value = {"success": True, "data": {"bots": []}}
+        client.observe.status("hour")
+        mock_get.assert_called_once_with("/observe/bots?range=hour")
+        try:
+            client.observe.status("minute_5")
+            raise AssertionError("minute_5 must be rejected")
+        except ValueError as err:
+            assert "minute_15" in str(err)
+        assert mock_get.call_count == 1
     client.close()
 
 
