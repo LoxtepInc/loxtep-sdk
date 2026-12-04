@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.15.4] - 2026-12-03
+
+### Added
+
+- Observe status accepts an optional range: `minute_15`, `hour`, `hour_6`, `day`, or `week`. Omitting it keeps the last 15 minutes.
+
 ## [0.15.3] - 2026-12-02
 
 ### Fixed
