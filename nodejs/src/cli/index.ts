@@ -919,9 +919,9 @@ export async function runCli(argv: string[]): Promise<void> {
       break;
       case "observe":
         if (sub === "status") {
-        await runObserveStatus();
+        await runObserveStatus({ range: getArg("--range") });
       } else {
-          console.error("Usage: loxtep observe status");
+          console.error("Usage: loxtep observe status [--range minute_15|hour|hour_6|day|week]");
         process.exitCode = 1;
       }
       break;

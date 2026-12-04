@@ -10,7 +10,7 @@ from .deployments import AsyncDeploymentsApi, DeploymentsApi
 
 @dataclass
 class ObserveFacade:
-    _status: Callable[[], Any]
+    _status: Callable[..., Any]
     _stream_config: Callable[[], Any]
     _get_queue_metadata: Callable[..., Any]
     _get_reader_checkpoint: Callable[..., Any]
@@ -18,8 +18,8 @@ class ObserveFacade:
     _open_writer: Callable[..., Any]
     deployments: Optional[Union[DeploymentsApi, AsyncDeploymentsApi]] = None
 
-    def status(self) -> Any:
-        return self._status()
+    def status(self, range: str | None = None) -> Any:
+        return self._status(range)
 
     def stream_config(self) -> Any:
         return self._stream_config()

@@ -243,7 +243,7 @@ def _cmd_workflows_deploy(
         client.close()
 
 
-def _cmd_observe_status() -> int:
+def _cmd_observe_status(range_token: str | None = None) -> int:
     """Observe status (GET /observe/bots) using Python SDK."""
     from .cli_config import load_config, get_token_from_env_or_file
     from .client import LoxtepClient
@@ -264,7 +264,7 @@ def _cmd_observe_status() -> int:
         project_id=config.get("project_id"),
     )
     try:
-        result = client.observe.status()
+        result = client.observe.status(range_token)
         print(json.dumps(result, indent=2))
         return 0
     except Exception as e:
@@ -544,7 +544,12 @@ def main() -> int:
     # observe status
     observe_p = subparsers.add_parser("observe", help="Observe (bots / status)")
     observe_sub = observe_p.add_subparsers(dest="observe_subcommand", required=True)
-    observe_sub.add_parser("status", help="GET /observe/bots status")
+    observe_status = observe_sub.add_parser("status", help="GET /observe/bots status")
+    observe_status.add_argument(
+        "--range",
+        default=None,
+        help="Catalog interval: minute_15 (default, last 15 minutes), hour, hour_6, day, or week",
+    )
 
     # projects list | get
     projects_p = subparsers.add_parser("projects", help="List or get projects")
@@ -606,7 +611,7 @@ def main() -> int:
         return 1
     if args.command == "observe":
         if getattr(args, "observe_subcommand", None) == "status":
-            return _cmd_observe_status()
+            return _cmd_observe_status(getattr(args, "range", None))
         observe_p.print_help()
         return 1
     if args.command == "projects":

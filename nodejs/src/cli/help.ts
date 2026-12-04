@@ -190,7 +190,10 @@ Analytics
   data-products tables <id>              List tables for analytics SQL
 
 Observe
-  observe status                         Platform / instance health snapshot
+  observe status [--range minute_15|hour|hour_6|day|week]
+                                         Platform / instance health snapshot.
+                                         Omitted range is the last 15 minutes.
+                                         Lagging bots include drain rates.
   deployments list [--project-id …] [--instance-id …] [--workflow-id …] [--status …]
   deployments get <deployment_id> [--project-id …] [--include-versions]
                      Poll async deploy status (after loxtep deploy). Names the client project.
