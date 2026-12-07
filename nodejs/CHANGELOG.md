@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.15.5] - 2026-12-07
+
+### Fixed
+
+- `loxtep workflows deploy` rejects workflow IDs before a project-wide CLI deploy instead of deploying the whole project (#145, LoxtepInc/loxtep#5735).
+
 ## [0.15.4] - 2026-12-03
 
 ### Added
