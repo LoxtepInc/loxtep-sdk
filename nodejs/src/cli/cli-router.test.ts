@@ -377,6 +377,22 @@ describe('runCli router', () => {
     expect(printCliVersion).toHaveBeenCalled();
   });
 
+  it.each([
+    ['wf-1', '--project-id', 'p', '--instance-id', 'i', '--expected-environment-key', 'stage', '--json'],
+    ['--project-id', 'p', '--force', 'wf-1'],
+    ['--project-id', 'p', '--workflow-id', 'wf-1'],
+  ])('rejects unsupported workflows deploy arguments before dispatch: %j', async (...args) => {
+    const stderr = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await runCli(['workflows', 'deploy', ...args]);
+      expect(runWorkflowsDeploy).not.toHaveBeenCalled();
+      expect(process.exitCode).toBe(1);
+      expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/usage: loxtep workflows deploy/i));
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
   it('auth commands', async () => {
     await runCli(['login', '--global']);
     expect(runLogin).toHaveBeenCalled();
@@ -454,8 +470,12 @@ describe('runCli router', () => {
     expect(runWorkflowsGet).toHaveBeenCalled();
     await runCli(['workflows', 'create', '--name', 'w', '--project-id', 'p-1']);
     expect(runWorkflowsCreate).toHaveBeenCalled();
-    await runCli(['workflows', 'deploy', '--project-id', 'p-1']);
-    expect(runWorkflowsDeploy).toHaveBeenCalled();
+    await runCli(['workflows', 'deploy', '--project-id', 'p-1', '--instance-id', 'i-1',
+      '--expected-environment-key', 'stage', '--version-id', 'v-1', '--force', '--json']);
+    expect(runWorkflowsDeploy).toHaveBeenCalledWith({
+      project_id: 'p-1', instance_id: 'i-1', expected_environment_key: 'stage',
+      version_id: 'v-1', force_redeploy: true,
+    });
     await runCli(['connectors', 'list']);
     expect(runConnectorsList).toHaveBeenCalled();
     await runCli(['connectors', 'test', 'c-1']);
