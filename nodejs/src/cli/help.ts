@@ -87,9 +87,11 @@ Build & deploy
                      Run a workflow module locally with live instance I/O (action trace;
                      requireApproval ops prompt; nonzero exit on failure/skip)
   deploy [--dry-run] Compile workflow modules and deploy to the attached Instance (lint preflight first)
-  workflows list | get <id> | create … | deploy …
-                     List/create/deploy workflows (--project-id, --instance-id; deploy also
-                     --expected-environment-key to fail closed on Instance environment_key mismatch)
+  workflows list | get <id> | create …
+                     List, inspect, or create workflows
+  workflows deploy --project-id <id> [--instance-id <id>] [--expected-environment-key <key>] [--version-id <id>] [--force] [--json]
+                     Deploy the whole project, not a single workflow. No workflow ID is accepted.
+                     --expected-environment-key rejects an Instance environment_key mismatch.
   workflows preview-query-trigger --workflow-id <uuid> [--project-id] [--query] [--limit] [--primary-key]
                      Dry-run SELECT sample for enrichment query_trigger
   workflows run-query-trigger --workflow-id <uuid> [--project-id] [--sink-data-product-id]

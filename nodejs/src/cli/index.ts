@@ -8,6 +8,7 @@
  * Help is grouped by customer-facing command areas — see ./help.ts
  */
 
+import { parseArgs } from "node:util";
 import { runLogin } from "./commands/login.js";
 import { runLogout } from "./commands/logout.js";
 import { runWhoami } from "./commands/whoami.js";
@@ -641,25 +642,37 @@ export async function runCli(argv: string[]): Promise<void> {
           });
         }
         } else if (sub === "deploy") {
-          const projectId = getArg("--project-id");
-          const instanceId = getArg("--instance-id");
-          const expectedEnvironmentKey = getArg("--expected-environment-key");
-          const versionId = getArg("--version-id");
-          const force = args.includes("--force");
-        if (!projectId) {
-          console.error(
-              "Usage: loxtep workflows deploy --project-id <id> --instance-id <id> [--expected-environment-key stage|prod|…] [--version-id <id>] [--force]",
-          );
-          process.exitCode = 1;
-        } else {
+          const usage = "Usage: loxtep workflows deploy --project-id <id> [--instance-id <id>] [--expected-environment-key <key>] [--version-id <id>] [--force] [--json]\nThis deploys the whole project; a workflow ID is not supported.";
+          let values;
+          try {
+            ({ values } = parseArgs({
+              args: args.slice(2),
+              options: {
+                "project-id": { type: "string" },
+                "instance-id": { type: "string" },
+                "expected-environment-key": { type: "string" },
+                "version-id": { type: "string" },
+                force: { type: "boolean" },
+                json: { type: "boolean" },
+              },
+            }));
+          } catch (err) {
+            console.error(`${formatCliError(err)}\n${usage}`);
+            process.exitCode = 1;
+            return;
+          }
+          if (!values["project-id"]) {
+            console.error(usage);
+            process.exitCode = 1;
+            return;
+          }
           await runWorkflowsDeploy({
-            project_id: projectId,
-            instance_id: instanceId,
-            expected_environment_key: expectedEnvironmentKey,
-            version_id: versionId,
-            force_redeploy: force,
+            project_id: values["project-id"],
+            instance_id: values["instance-id"],
+            expected_environment_key: values["expected-environment-key"],
+            version_id: values["version-id"],
+            force_redeploy: values.force ?? false,
           });
-        }
         } else if (sub === "preview-query-trigger") {
           const workflowId = getArg("--workflow-id");
           const query = getArg("--query");

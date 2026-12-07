@@ -99,7 +99,8 @@ describe('CLI integration mutations (mock platform API)', () => {
         },
         opts()
       );
-      expectCliSuccess(out, 'deploy-test-001');
+      expectCliSuccess(out);
+      expect(JSON.parse(out.stdout)).toMatchObject({ scope: 'project', run_id: 'deploy-test-001' });
       out.restore();
     });
 

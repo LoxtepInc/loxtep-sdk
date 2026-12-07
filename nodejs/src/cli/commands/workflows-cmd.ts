@@ -131,7 +131,7 @@ export async function runWorkflowsDeploy(
         ? { expected_environment_key: params.expected_environment_key }
         : {}),
     });
-    console.log(JSON.stringify(result, null, 2));
+    console.log(JSON.stringify({ ...result, scope: 'project' }, null, 2));
   } catch (err) {
     console.error(`Deploy failed: ${formatDeployFailure(err)}`);
     process.exitCode = 1;
