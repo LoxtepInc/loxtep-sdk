@@ -136,6 +136,7 @@ jest.mock('./commands/instances-cmd.js', () => ({
   runInstancesDeploymentUrls: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runInstancesRegistration: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runInstancesRegister: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
+  parseRegisterTierArgs: jest.fn(() => ({})),
   runInstancesUpdate: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runInstancesRedeployRuntimes: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   parseCreateInstanceArgs: jest.fn(() => ({})),
@@ -393,8 +394,32 @@ describe('runCli router', () => {
     }
   });
 
+  it.each([
+    ['deploy', 'list'],
+    ['deploy', '--bogus'],
+    ['login', '--org', 'x', '--browser', 'false'],
+    ['login', '--email'],
+    ['logout', 'now'],
+    ['whoami', 'extra'],
+  ])('rejects unknown arguments loudly: %j', async (...args) => {
+    const stderr = jest.spyOn(console, 'error').mockImplementation(() => {});
+    process.exitCode = undefined;
+    try {
+      await runCli(args);
+      expect(runDeploy).not.toHaveBeenCalled();
+      expect(runLogin).not.toHaveBeenCalled();
+      expect(runLogout).not.toHaveBeenCalled();
+      expect(runWhoami).not.toHaveBeenCalled();
+      expect(process.exitCode).toBe(1);
+      expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/usage: loxtep/i));
+    } finally {
+      stderr.mockRestore();
+      process.exitCode = undefined;
+    }
+  });
+
   it('auth commands', async () => {
-    await runCli(['login', '--global']);
+    await runCli(['login', '--global', '--email', 'a@b.c']);
     expect(runLogin).toHaveBeenCalled();
     await runCli(['logout', '--global']);
     expect(runLogout).toHaveBeenCalledWith({ scope: 'global' });

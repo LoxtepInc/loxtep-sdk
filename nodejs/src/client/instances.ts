@@ -239,6 +239,20 @@ export function createInstancesApi(
       orgIdArg?: string,
     ) {
       const orgId = resolveOrgId(orgIdArg);
+      const hasTier =
+        body.meter_role_arn !== undefined ||
+        body.bus_lifecycle_role_arn !== undefined ||
+        body.workflow_deploy_role_arn !== undefined;
+      if (hasTier && (!body.meter_role_arn || !body.bus_lifecycle_role_arn)) {
+        throw new Error(
+          "register_infrastructure: meter_role_arn and bus_lifecycle_role_arn must be sent together",
+        );
+      }
+      if (body.attach_control_plane && !body.workflow_deploy_role_arn) {
+        throw new Error(
+          "register_infrastructure: attach_control_plane requires workflow_deploy_role_arn",
+        );
+      }
       const res = await http.put<RegisterInfrastructureResponse>(
         `/organizations/organizations/${encodeURIComponent(orgId)}/infrastructure`,
         body,
@@ -246,6 +260,10 @@ export function createInstancesApi(
       const data = unwrap<{
         organization_id?: string;
         cross_account_role_arn?: string;
+        meter_role_arn?: string;
+        bus_lifecycle_role_arn?: string;
+        workflow_deploy_role_arn?: string;
+        control_plane_attached?: boolean;
         external_id?: string;
         region?: string;
         registered_at?: string;
@@ -254,6 +272,10 @@ export function createInstancesApi(
         organization_id: data?.organization_id,
         cross_account_role_arn:
           data?.cross_account_role_arn ?? body.cross_account_role_arn,
+        meter_role_arn: data?.meter_role_arn,
+        bus_lifecycle_role_arn: data?.bus_lifecycle_role_arn,
+        workflow_deploy_role_arn: data?.workflow_deploy_role_arn,
+        control_plane_attached: data?.control_plane_attached,
         external_id: data?.external_id ?? "",
         region: data?.region ?? body.region ?? "",
         registered_at: data?.registered_at ?? new Date().toISOString(),

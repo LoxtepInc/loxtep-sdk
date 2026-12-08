@@ -93,6 +93,12 @@ export interface ApplyDomainShapeInput {
   schema_id: string;
   data_product_id: string;
   schema_version_id?: string;
+  /** Atomically change an enabled Iceberg product's bucket partition. Requires schema_version_id. */
+  iceberg_partition?: {
+    type: 'bucket';
+    field: string;
+    bucket_count: number;
+  };
 }
 
 export interface DomainShapeApplication {

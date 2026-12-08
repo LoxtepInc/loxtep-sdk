@@ -931,8 +931,8 @@ describe('LoxtepClient', () => {
     const rsdk = {
       offloadEvents: jest.fn(
         async (opts: { transform: (p: unknown, w: unknown, cb?: () => void) => void }) => {
-          opts.transform(undefined, { id: 'e1', payload: { x: 1 } }, () => undefined);
-          opts.transform(undefined, { id: 'e2', payload: { x: 2 } }, () => undefined);
+          opts.transform(undefined, { id: 'producer-bot', eid: 'e1', payload: { x: 1 } }, () => undefined);
+          opts.transform(undefined, { id: 'producer-bot', eid: 'e2', payload: { x: 2 } }, () => undefined);
         }
       ),
     } as unknown as LoxtepStreamRuntime;

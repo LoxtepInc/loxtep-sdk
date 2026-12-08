@@ -149,6 +149,7 @@ import {
   runInstancesDeploymentUrls,
   runInstancesRegistration,
   runInstancesRegister,
+  parseRegisterTierArgs,
   parseCreateInstanceArgs,
   parseUpdateInstanceArgs,
 } from "./commands/instances-cmd.js";
@@ -193,6 +194,39 @@ function formatCliError(err: unknown): string {
     return err.message;
   }
   return String(err);
+}
+
+/**
+ * Reject unknown positionals/flags (and value flags missing a value) instead of
+ * silently ignoring them. Returns false after printing usage and setting exit code 1.
+ */
+function validateCommandArgs(
+  command: string,
+  rest: string[],
+  spec: { boolean: string[]; value: string[] },
+): boolean {
+  const usage = `Usage: loxtep ${command} ${[
+    ...spec.boolean.map((f) => `[${f}]`),
+    ...spec.value.map((f) => `[${f} <value>]`),
+  ].join(" ")}`.trimEnd();
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (spec.boolean.includes(a)) continue;
+    if (spec.value.includes(a)) {
+      const v = rest[i + 1];
+      if (v === undefined || v.startsWith("-")) {
+        console.error(`Missing value for ${a}.\n${usage}`);
+        process.exitCode = 1;
+        return false;
+      }
+      i++;
+      continue;
+    }
+    console.error(`Unknown argument for ${command}: ${a}\n${usage}`);
+    process.exitCode = 1;
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -266,6 +300,13 @@ export async function runCli(argv: string[]): Promise<void> {
       break;
     }
       case "login": {
+        if (
+          !validateCommandArgs("login", args.slice(1), {
+            boolean: ["--console", "--global", "--local"],
+            value: ["--email", "--password", "--mfa-code", "--organization-id"],
+          })
+        )
+          break;
         const emailIdx = args.indexOf("--email");
         const passwordIdx = args.indexOf("--password");
         const mfaIdx = args.indexOf("--mfa-code");
@@ -286,6 +327,13 @@ export async function runCli(argv: string[]): Promise<void> {
       break;
     }
       case "logout": {
+        if (
+          !validateCommandArgs("logout", args.slice(1), {
+            boolean: ["--global", "--local"],
+            value: [],
+          })
+        )
+          break;
         const scope = args.includes("--global")
           ? "global"
           : args.includes("--local")
@@ -295,6 +343,7 @@ export async function runCli(argv: string[]): Promise<void> {
       break;
     }
       case "whoami":
+        if (!validateCommandArgs("whoami", args.slice(1), { boolean: ["--debug"], value: [] })) break;
         await runWhoami({ debug: args.includes("--debug") });
       break;
       case "init": {
@@ -341,6 +390,7 @@ export async function runCli(argv: string[]): Promise<void> {
       await runTest();
       break;
       case "deploy": {
+        if (!validateCommandArgs("deploy", args.slice(1), { boolean: ["--dry-run"], value: [] })) break;
         const dryRun = args.includes("--dry-run");
       await runDeploy({ dry_run: dryRun });
       break;
@@ -1550,11 +1600,19 @@ export async function runCli(argv: string[]): Promise<void> {
           const region = getArg("--region");
         if (!roleArn) {
           console.error(
-              "Usage: loxtep instances register --cross-account-role-arn <arn> [--region <region>]",
+              "Usage: loxtep instances register --cross-account-role-arn <arn> [--region <region>] [--meter-role-arn <arn> --bus-lifecycle-role-arn <arn>] [--workflow-deploy-role-arn <arn> --attach-control-plane]",
           );
           process.exitCode = 1;
         } else {
-          await runInstancesRegister(roleArn, region);
+          let tiers;
+          try {
+            tiers = parseRegisterTierArgs(args);
+          } catch (err) {
+            console.error((err as Error).message);
+            process.exitCode = 1;
+            return;
+          }
+          await runInstancesRegister(roleArn, region, {}, tiers);
         }
         } else if (sub === "registration") {
         await runInstancesRegistration();

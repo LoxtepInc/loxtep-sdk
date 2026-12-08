@@ -15,17 +15,17 @@ function readEventToQueueEvent<T>(wrapper: ReadEvent<T>): QueueEvent {
     event?: string;
     id?: string;
     eid?: string;
+    event_id?: string;
     correlation_id?: unknown;
     payload?: unknown;
   };
   const event_id =
-    (typeof w.id === "string" && w.id) ||
     (typeof w.eid === "string" && w.eid) ||
-    (typeof (w as { event_id?: string }).event_id === "string" &&
-      (w as unknown as { event_id: string }).event_id) ||
+    (typeof w.event_id === "string" && w.event_id) ||
     "";
   return {
     event_id,
+    ...(typeof w.id === "string" && w.id ? { source_bot_id: w.id } : {}),
     event_type: typeof w.event === "string" ? w.event : undefined,
     payload: (w.payload ?? w) as Record<string, unknown>,
     correlation_id: w.correlation_id as QueueEvent["correlation_id"],

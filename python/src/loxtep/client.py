@@ -198,7 +198,7 @@ class LoxtepClient:
             proposals=ProposalsApi(self._http),
             bundles=BundlesApi(self._http),
             packages=PackagesApi(self._http),
-            ontology=OntologyApi(self._http),
+            ontology=OntologyApi(self._http, organization_id),
             semantic=SemanticLayerApi(self._http),
         )
         self.review = ReviewFacade(
@@ -373,7 +373,7 @@ class AsyncLoxtepClient:
             proposals=AsyncProposalsApi(self._http),
             bundles=AsyncBundlesApi(self._http),
             packages=AsyncPackagesApi(self._http),
-            ontology=AsyncOntologyApi(self._http),
+            ontology=AsyncOntologyApi(self._http, organization_id),
             semantic=AsyncSemanticLayerApi(self._http),
         )
         self.review = ReviewFacade(
