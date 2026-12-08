@@ -259,7 +259,20 @@ Domain / org **canonical shapes** (`domain_schemas`) — distinct from
 | `create_schema` | `client.define.shapes.create({ name, format, … })` |
 | `list_schemas` | `.list({ domain_id?, format?, search? })` |
 | `get_schema` (by `schema_id`) | `.get(schema_id)` |
-| `apply_schema` | `.apply({ schema_id, data_product_id, schema_version_id? })` |
+| `apply_schema` | `.apply({ schema_id, data_product_id, schema_version_id?, iceberg_partition? })` |
+
+To change an enabled Iceberg product's bucket partition and Shape in one operation,
+pass the exact Shape version. The caller needs both `data_products:update` and
+`data_products:manage`.
+
+```ts
+await client.define.shapes.apply({
+  schema_id,
+  data_product_id,
+  schema_version_id,
+  iceberg_partition: { type: 'bucket', field: 'mongo_document_id', bucket_count: 16 },
+});
+```
 | `patch_schema` (align) | `.align({ schema_id, aligned_to_concept_uri })` |
 
 MCP-only (no SDK yet): `update_schema`, `delete_schema`, `list_schema_versions`,

@@ -113,6 +113,33 @@ describe('createShapesApi', () => {
     expect(capturedBody).toEqual({ data_product_id: 'dp1' });
   });
 
+  it('apply sends the exact Shape version and Iceberg partition in one request', async () => {
+    const post = jest.fn(async (_path: string, _body: unknown) => ({
+      success: true as const,
+      data: { schema_id: 's1', data_product_id: 'dp1' },
+    }));
+    const api = createShapesApi({ post } as unknown as LoxtepHttpClient);
+    const iceberg_partition = { type: 'bucket' as const, field: 'document_id', bucket_count: 16 };
+
+    await expect(
+      api.apply({ schema_id: 's1', data_product_id: 'dp1', iceberg_partition })
+    ).rejects.toThrow('schema_version_id is required with iceberg_partition');
+    expect(post).not.toHaveBeenCalled();
+
+    await api.apply({
+      schema_id: 's1',
+      data_product_id: 'dp1',
+      schema_version_id: 'v2',
+      iceberg_partition,
+    });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith('/semantic-layer/schemas/s1/applications', {
+      data_product_id: 'dp1',
+      schema_version_id: 'v2',
+      iceberg_partition,
+    });
+  });
+
   it('align PUTs aligned_to_concept_uri', async () => {
     let capturedPath: string | null = null;
     let capturedBody: unknown = null;
