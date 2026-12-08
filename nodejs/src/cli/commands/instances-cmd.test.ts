@@ -138,7 +138,25 @@ describe("parseCreateInstanceArgs", () => {
     ).toThrow(/payment-method-id is required/);
   });
 
-  it("rejects self-hosted without any of the three observe_api ARNs", () => {
+  it("accepts self-hosted with only --cross-account-role-arn (#71)", () => {
+    const input = parseCreateInstanceArgs([
+      "--name",
+      "s",
+      "--region",
+      "us-east-1",
+      "--type",
+      "self-hosted",
+      "--payment-method-id",
+      "pm_1",
+      "--cross-account-role-arn",
+      "arn:aws:iam::1:role/R",
+    ]);
+    expect(input.connection_details?.observe_api).toEqual({
+      cross_account_role_arn: "arn:aws:iam::1:role/R",
+    });
+  });
+
+  it("rejects self-hosted without --cross-account-role-arn", () => {
     expect(() =>
       parseCreateInstanceArgs([
         "--name",
@@ -149,11 +167,8 @@ describe("parseCreateInstanceArgs", () => {
         "self-hosted",
         "--payment-method-id",
         "pm_1",
-        "--cross-account-role-arn",
-        "arn:aws:iam::1:role/R",
-        // Missing --rstreams-secret-arn and --rstreams-auth-arn
       ]),
-    ).toThrow(/self-hosted requires/);
+    ).toThrow(/self-hosted requires --cross-account-role-arn/);
   });
 
   it("rejects unknown --type", () => {
