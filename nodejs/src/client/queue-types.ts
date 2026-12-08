@@ -72,7 +72,10 @@ export interface QueueReaderOpenOptions {
 
 /** Single event from queue read (same shape as StreamEvent). */
 export interface QueueEvent {
+  /** Queue position used to resume reading. */
   event_id?: string;
+  /** Producer identity from the stream envelope. */
+  source_bot_id?: string;
   payload?: unknown;
   timestamp?: string;
   [key: string]: unknown;
