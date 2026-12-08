@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- `LoxtepClient.fromDeployTokenExchange()` builds a SigV4-signed client from a deploy-token exchange response, including `aws_credentials`. It throws when they are missing (#129).
+
+### Fixed
+
+- `loxtep projects pull|push` use `LOXTEP_PROJECT_ID` when `--project-id` is not given, before falling back to `.loxtep/project.json` (#129).
+
 ## [0.15.5] - 2026-12-07
 
 ### Fixed

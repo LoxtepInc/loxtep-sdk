@@ -261,3 +261,32 @@ describe('LoxtepClient.fromWorkspace()', () => {
     expect(client.auth).toEqual({ type: 'jwt', token: 'from-config-dir' });
   });
 });
+
+describe('LoxtepClient.fromDeployTokenExchange()', () => {
+  const base = { api_url: 'https://api.example.test', project_id: 'proj-1' };
+
+  it('builds a SigV4-capable client from an exchange response', () => {
+    const client = LoxtepClient.fromDeployTokenExchange(
+      {
+        access_token: 'jwt',
+        expires_in: 900,
+        aws_credentials: {
+          access_key_id: 'AKIA',
+          secret_access_key: 'secret',
+          session_token: 'tok',
+          expiration: '2030-01-01T00:00:00Z',
+        },
+      },
+      base
+    );
+    expect(client).toBeInstanceOf(LoxtepClient);
+    expect((client as unknown as { _awsCredentials?: { accessKeyId: string } })._awsCredentials)
+      .toMatchObject({ accessKeyId: 'AKIA', sessionToken: 'tok' });
+  });
+
+  it('throws when the exchange has no aws_credentials', () => {
+    expect(() =>
+      LoxtepClient.fromDeployTokenExchange({ access_token: 'jwt', expires_in: 900 }, base)
+    ).toThrow(/aws_credentials/);
+  });
+});
