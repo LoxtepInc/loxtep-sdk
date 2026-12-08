@@ -338,3 +338,37 @@ def test_bundles_import_surfaces_skips_and_422():
     with pytest.raises(ValueError, match="bundle is required"):
         client.meaning.bundles.import_({})
     client.close()
+
+
+def test_ontology_list_concepts_sync():
+    client = LoxtepClient(api_url="https://api.example.com", organization_id="org1")
+    with patch.object(client._http, "get") as mock_get:
+        mock_get.return_value = {"data": {"concepts": [{"id": "c1"}], "total": 1}}
+        res = client.meaning.ontology.list_concepts({"namespace": "commerce", "node_type": "entity"})
+        assert res == {"concepts": [{"id": "c1"}], "total": 1}
+        assert mock_get.call_args[0][0] == (
+            "/graph/organizations/org1/ontology/concepts?namespace=commerce&node_type=entity"
+        )
+        mock_get.return_value = [{"id": "c1"}, {"id": "c2"}]
+        assert client.meaning.ontology.list_concepts()["total"] == 2
+        assert mock_get.call_args[0][0] == "/graph/organizations/org1/ontology/concepts"
+    client.close()
+
+
+def test_ontology_list_concepts_requires_org():
+    client = LoxtepClient(api_url="https://api.example.com")
+    with pytest.raises(ValueError, match="organization_id is required"):
+        client.meaning.ontology.list_concepts()
+    client.close()
+
+
+@pytest.mark.asyncio
+async def test_ontology_list_concepts_async():
+    from unittest.mock import AsyncMock
+
+    from loxtep import AsyncLoxtepClient
+
+    client = AsyncLoxtepClient(api_url="https://api.example.com", organization_id="org1")
+    with patch.object(client._http, "get", new=AsyncMock(return_value={"concepts": []})) as g:
+        assert await client.meaning.ontology.list_concepts() == {"concepts": [], "total": 0}
+        assert g.call_args[0][0] == "/graph/organizations/org1/ontology/concepts"
