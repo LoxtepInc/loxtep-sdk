@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- `loxtep data-products query` keeps quote characters that belong to the SQL (a trailing quoted identifier or string literal) and strips only a quote pair wrapping the whole argument (#151).
+
 - `loxtep instances create --type self-hosted` no longer requires `--rstreams-secret-arn` / `--rstreams-auth-arn` (the API provisions them); only `--cross-account-role-arn` is required. Removed hard-coded plan tier names from help and errors (#71).
 
 - `loxtep projects clone` reports the missing project metadata key on export 409 `project_metadata_unavailable` and no longer prints the "deploy workflows MS" hint (#89).
