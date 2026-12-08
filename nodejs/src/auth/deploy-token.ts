@@ -5,13 +5,13 @@ import { buildAuthServiceUrl } from '../config/api-path.js';
  *
  * A long-lived, org-scoped deploy token (`lxdt_...`) is traded for a short-lived
  * (15-minute) project-scoped platform JWT. This is the headless-CI auth path:
- * no browser, no MFA, no AWS SigV4 — the deploy token is the only credential.
+ * no browser, no MFA — the deploy token is the only credential you supply.
  *
  * Endpoint: POST {apiUrl}/organizations/auth/deploy-token
  *   Authorization: Bearer lxdt_...
  *   body: { project_id }
  *   optional header: x-loxtep-actor (commit SHA / PR author / bot name, audit only)
- *   -> { access_token, expires_in }
+ *   -> { success, data: { access_token, expires_in, aws_credentials? } }
  */
 
 const DEFAULT_FETCH = typeof fetch !== 'undefined' ? fetch : undefined;
@@ -86,9 +86,6 @@ export async function exchangeDeployToken(
       expires_in?: number;
       aws_credentials?: DeployTokenAwsCredentials;
     };
-    access_token?: string;
-    expires_in?: number;
-    aws_credentials?: DeployTokenAwsCredentials;
     error?: unknown;
   };
 
@@ -103,8 +100,8 @@ export async function exchangeDeployToken(
     throw new Error(msg);
   }
 
-  // Accept both flat and { success, data } shapes, like login()/refresh().
-  const payload = json.success && json.data && typeof json.data === 'object' ? json.data : json;
+  // Only the documented { success, data } envelope is accepted.
+  const payload = json.success === true && json.data && typeof json.data === 'object' ? json.data : undefined;
   if (!payload?.access_token) {
     throw new Error('Invalid deploy-token exchange response');
   }

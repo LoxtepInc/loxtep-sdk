@@ -54,7 +54,7 @@ describe('exchangeDeployToken', () => {
   it('sends x-loxtep-actor when an actor is given', async () => {
     const fetchFn = jest.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ access_token: 'j', expires_in: 900 }),
+      json: () => Promise.resolve({ success: true, data: { access_token: 'j', expires_in: 900 } }),
     });
     await exchangeDeployToken('https://apidev.loxtep.io', 'lxdt_abc', PROJ, {
       fetchFn,
@@ -76,12 +76,23 @@ describe('exchangeDeployToken', () => {
     ).rejects.toThrow('Invalid deploy token');
   });
 
-  it('accepts a flat (non-enveloped) response shape', async () => {
+  it('rejects a flat (non-enveloped) response shape', async () => {
     const fetchFn = jest.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ access_token: 'flat.jwt', expires_in: 900 }),
     });
-    const r = await exchangeDeployToken('https://apidev.loxtep.io', 'lxdt_abc', PROJ, { fetchFn });
-    expect(r.access_token).toBe('flat.jwt');
+    await expect(
+      exchangeDeployToken('https://apidev.loxtep.io', 'lxdt_abc', PROJ, { fetchFn })
+    ).rejects.toThrow('Invalid deploy-token exchange response');
+  });
+
+  it('rejects an envelope without success: true', async () => {
+    const fetchFn = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ success: false, data: { access_token: 'x' } }),
+    });
+    await expect(
+      exchangeDeployToken('https://apidev.loxtep.io', 'lxdt_abc', PROJ, { fetchFn })
+    ).rejects.toThrow('Invalid deploy-token exchange response');
   });
 });
