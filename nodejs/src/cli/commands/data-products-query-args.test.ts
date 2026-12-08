@@ -22,6 +22,20 @@ describe('parseDataProductQueryArgs', () => {
     });
   });
 
+  it('keeps quotes that are part of the SQL (issue #151)', () => {
+    const sql = 'SELECT count(*) FROM "sample.product.v1"';
+    expect(parseDataProductQueryArgs([sql, '--receipt'])).toEqual({
+      ok: true,
+      mode: 'sql',
+      sql,
+      receipt: true,
+    });
+    const lit = "SELECT 1 WHERE a = 'x'";
+    expect(parseDataProductQueryArgs([lit])).toMatchObject({ sql: lit });
+    const lead = '"a" JOIN "b"';
+    expect(parseDataProductQueryArgs([lead])).toMatchObject({ sql: lead });
+  });
+
   it('strips a --json argv token that sits between SQL tokens', () => {
     expect(parseDataProductQueryArgs(['SELECT', '--json', '1'])).toEqual({
       ok: true,

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `loxtep data-products query` keeps quote characters that belong to the SQL (a trailing quoted identifier or string literal) and strips only a quote pair wrapping the whole argument (#151).
+
 ## [0.15.5] - 2026-12-07
 
 ### Fixed

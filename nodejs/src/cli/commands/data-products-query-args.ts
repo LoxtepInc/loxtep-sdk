@@ -14,6 +14,16 @@ const FILE_USAGE = 'Usage: loxtep data-products query <id> --file <path>';
 const SQL_USAGE =
   'Usage: loxtep data-products query <id> "SQL" | loxtep data-products query <id> --file <path>';
 
+/**
+ * Remove one pair of quotes only when they wrap the whole string (same quote
+ * char at both ends and not appearing inside). Quotes that belong to the SQL,
+ * such as a trailing quoted identifier or string literal, are preserved.
+ */
+function stripOuterQuotes(text: string): string {
+  const m = /^(["'])([^"']*)\1$/.exec(text.trim());
+  return m ? m[2] : text;
+}
+
 export function parseDataProductQueryArgs(argsAfterId: string[]): DataProductQueryArgs {
   const receipt = argsAfterId.includes('--json') || argsAfterId.includes('--receipt');
   const fileIdx = argsAfterId.indexOf('--file');
@@ -31,7 +41,7 @@ export function parseDataProductQueryArgs(argsAfterId: string[]): DataProductQue
     sqlTokens.push(token);
   }
 
-  const sql = sqlTokens.join(' ').replace(/^["']|["']$/g, '');
+  const sql = stripOuterQuotes(sqlTokens.join(' '));
   if (!sql.trim()) {
     return { ok: false, message: SQL_USAGE };
   }
