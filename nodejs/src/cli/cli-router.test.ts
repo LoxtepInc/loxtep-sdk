@@ -136,6 +136,7 @@ jest.mock('./commands/instances-cmd.js', () => ({
   runInstancesDeploymentUrls: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runInstancesRegistration: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runInstancesRegister: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
+  parseRegisterTierArgs: jest.fn(() => ({})),
   runInstancesUpdate: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runInstancesRedeployRuntimes: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   parseCreateInstanceArgs: jest.fn(() => ({})),

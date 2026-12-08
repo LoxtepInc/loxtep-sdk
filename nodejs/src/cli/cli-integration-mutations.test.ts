@@ -37,7 +37,7 @@ import {
   captureCliOutput,
   expectCliSuccess,
 } from './__tests__/cli-test-harness.js';
-import { MOCK_IDS } from './__tests__/mock-platform-api.js';
+import { MOCK_IDS, lastInfrastructurePutBody } from './__tests__/mock-platform-api.js';
 import type { CreateCliClientOptions } from './create-cli-client.js';
 
 describe('CLI integration mutations (mock platform API)', () => {
@@ -236,6 +236,29 @@ describe('CLI integration mutations (mock platform API)', () => {
         opts()
       );
       expectCliSuccess(out, 'cross_account_role_arn');
+      out.restore();
+    });
+
+    it('instances register infrastructure sends the three tier ARNs and attach flag', async () => {
+      const out = captureCliOutput();
+      await runInstancesRegister(
+        'arn:aws:iam::123456789012:role/loxtep-cross-account',
+        'us-east-1',
+        opts(),
+        {
+          meter_role_arn: 'arn:aws:iam::123456789012:role/meter',
+          bus_lifecycle_role_arn: 'arn:aws:iam::123456789012:role/bus',
+          workflow_deploy_role_arn: 'arn:aws:iam::123456789012:role/wf',
+          attach_control_plane: true,
+        }
+      );
+      expectCliSuccess(out, 'cross_account_role_arn');
+      expect(lastInfrastructurePutBody()).toMatchObject({
+        meter_role_arn: 'arn:aws:iam::123456789012:role/meter',
+        bus_lifecycle_role_arn: 'arn:aws:iam::123456789012:role/bus',
+        workflow_deploy_role_arn: 'arn:aws:iam::123456789012:role/wf',
+        attach_control_plane: true,
+      });
       out.restore();
     });
   });

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `loxtep instances register` and `client.workspace.instances.register_infrastructure` accept `meter_role_arn`, `bus_lifecycle_role_arn`, `workflow_deploy_role_arn` and `attach_control_plane` (#101, LoxtepInc/loxtep#4170). Invalid combinations fail before the request.
+
 ## [0.15.6] - 2026-12-07
 
 ### Added

@@ -149,6 +149,7 @@ import {
   runInstancesDeploymentUrls,
   runInstancesRegistration,
   runInstancesRegister,
+  parseRegisterTierArgs,
   parseCreateInstanceArgs,
   parseUpdateInstanceArgs,
 } from "./commands/instances-cmd.js";
@@ -1550,11 +1551,19 @@ export async function runCli(argv: string[]): Promise<void> {
           const region = getArg("--region");
         if (!roleArn) {
           console.error(
-              "Usage: loxtep instances register --cross-account-role-arn <arn> [--region <region>]",
+              "Usage: loxtep instances register --cross-account-role-arn <arn> [--region <region>] [--meter-role-arn <arn> --bus-lifecycle-role-arn <arn>] [--workflow-deploy-role-arn <arn> --attach-control-plane]",
           );
           process.exitCode = 1;
         } else {
-          await runInstancesRegister(roleArn, region);
+          let tiers;
+          try {
+            tiers = parseRegisterTierArgs(args);
+          } catch (err) {
+            console.error((err as Error).message);
+            process.exitCode = 1;
+            return;
+          }
+          await runInstancesRegister(roleArn, region, {}, tiers);
         }
         } else if (sub === "registration") {
         await runInstancesRegistration();
