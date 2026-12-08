@@ -6,6 +6,15 @@
 
 - `loxtep instances create --type self-hosted` no longer requires `--rstreams-secret-arn` / `--rstreams-auth-arn` (the API provisions them); only `--cross-account-role-arn` is required. Removed hard-coded plan tier names from help and errors (#71).
 
+- `loxtep projects clone` reports the missing project metadata key on export 409 `project_metadata_unavailable` and no longer prints the "deploy workflows MS" hint (#89).
+
+- `loxtep login`, `logout`, `whoami` and `deploy` exit 1 with usage on unknown arguments or flags missing a value, instead of silently ignoring them (e.g. `loxtep deploy list` no longer deploys) (#62).
+
+- Show the real cause when `POST /workflows/projects/{id}/export` fails with the opaque "Project export failed" title (#90).
+
+- `loxtep queue info --instance` now exits 1 with `no_queue` or `not_visible` instead of printing an empty queue with exit 0 (#94).
+- `exchangeDeployToken` now accepts only the documented `{ success: true, data }` response and throws on a flat `{ access_token }` body (#128).
+
 ## [0.15.6] - 2026-12-07
 
 ### Added
