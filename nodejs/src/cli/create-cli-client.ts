@@ -183,7 +183,7 @@ export async function createCliHttpClient(
  *
  * The deploy token is exchanged for a 15-minute project-scoped access token; the
  * minted token is cached in memory and re-exchanged (not user-refreshed) when it
- * nears expiry. There is no credentials.json and no AWS SigV4 — CI has neither.
+ * nears expiry. There is no credentials.json; the exchange response may carry STS credentials, which are used for SigV4 signing.
  *
  * Returns null when no deploy token is present (caller falls through to the
  * interactive credentials path).

@@ -117,6 +117,17 @@ describe('parseHttpError', () => {
     expect(err.message).toContain('iceberg_identifier_field_type_invalid');
   });
 
+  it('surfaces details.error when the export 500 title is the opaque "Project export failed"', () => {
+    const err = parseHttpError(500, {
+      success: false,
+      error: {
+        message: 'Project export failed',
+        details: { error: 'Failed to load project metadata: AccessDenied' },
+      },
+    });
+    expect(err.message).toContain('Failed to load project metadata: AccessDenied');
+  });
+
   it('should read field_errors nested under error envelope', () => {
     const err = parseHttpError(400, {
       success: false,
