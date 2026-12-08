@@ -130,10 +130,14 @@ export function createShapesApi(http: LoxtepHttpClient, options?: ShapesApiOptio
     async apply(input: ApplyDomainShapeInput): Promise<DomainShapeApplication> {
       if (!input.schema_id) throw new Error('schema_id is required');
       if (!input.data_product_id) throw new Error('data_product_id is required');
+      if (input.iceberg_partition && !input.schema_version_id) {
+        throw new Error('schema_version_id is required with iceberg_partition');
+      }
       const body: Record<string, unknown> = {
         data_product_id: input.data_product_id,
       };
       if (input.schema_version_id) body.schema_version_id = input.schema_version_id;
+      if (input.iceberg_partition) body.iceberg_partition = input.iceberg_partition;
       const res = await http.post(
         `${shapesBase()}/${encodeURIComponent(input.schema_id)}/applications`,
         body

@@ -5,10 +5,34 @@
 ### Added
 
 - `LoxtepClient.fromDeployTokenExchange()` builds a SigV4-signed client from a deploy-token exchange response, including `aws_credentials`. It throws when they are missing (#129).
+- `loxtep instances register` and `client.workspace.instances.register_infrastructure` accept `meter_role_arn`, `bus_lifecycle_role_arn`, `workflow_deploy_role_arn` and `attach_control_plane` (#101, LoxtepInc/loxtep#4170). Invalid combinations fail before the request.
 
 ### Fixed
 
 - `loxtep projects pull|push` use `LOXTEP_PROJECT_ID` when `--project-id` is not given, before falling back to `.loxtep/project.json` (#129).
+
+- `loxtep data-products query` keeps quote characters that belong to the SQL (a trailing quoted identifier or string literal) and strips only a quote pair wrapping the whole argument (#151).
+
+- `loxtep instances create --type self-hosted` no longer requires `--rstreams-secret-arn` / `--rstreams-auth-arn` (the API provisions them); only `--cross-account-role-arn` is required. Removed hard-coded plan tier names from help and errors (#71).
+
+- `loxtep projects clone` reports the missing project metadata key on export 409 `project_metadata_unavailable` and no longer prints the "deploy workflows MS" hint (#89).
+
+- `loxtep login`, `logout`, `whoami` and `deploy` exit 1 with usage on unknown arguments or flags missing a value, instead of silently ignoring them (e.g. `loxtep deploy list` no longer deploys) (#62).
+
+- Show the real cause when `POST /workflows/projects/{id}/export` fails with the opaque "Project export failed" title (#90).
+
+- `loxtep queue info --instance` now exits 1 with `no_queue` or `not_visible` instead of printing an empty queue with exit 0 (#94).
+- `exchangeDeployToken` now accepts only the documented `{ success: true, data }` response and throws on a flat `{ access_token }` body (#128).
+
+## [0.15.6] - 2026-12-07
+
+### Added
+
+- Apply a pinned Shape version and update the Iceberg bucket partition in one SDK request (#148, LoxtepInc/loxtep#5768).
+
+### Fixed
+
+- Pin the patched `fast-xml-parser` version for Node SDK AWS clients (#147).
 
 ## [0.15.5] - 2026-12-07
 

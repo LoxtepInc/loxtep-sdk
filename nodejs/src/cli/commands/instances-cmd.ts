@@ -11,7 +11,7 @@
  *   loxtep instances stream-config [<id>]
  *   loxtep instances create \
  *     --name <n> --region <region> --type <shared|managed|self-hosted> \
- *     [--plan-id <starter|pro|enterprise>] \
+ *     [--plan-id <plan-id>] \
  *     [--payment-method-id <uuid>] \
  *     [--cross-account-role-arn <arn>] \
  *     [--rstreams-secret-arn <arn>] [--rstreams-auth-arn <arn>] \
@@ -19,7 +19,9 @@
  *
  * Self-hosted install:
  *   loxtep instances deployment-urls                       # step 1: get one-click URL / CLI / Terraform snippets + external ID
- *   loxtep instances register --cross-account-role-arn <arn> [--region <region>]
+ *   loxtep instances register --cross-account-role-arn <arn> [--region <region>] \
+ *     [--meter-role-arn <arn> --bus-lifecycle-role-arn <arn>] \
+ *     [--workflow-deploy-role-arn <arn> --attach-control-plane]
  *                                                          # step 2: register the user's role ARN at the org level
  *   loxtep instances registration                          # optional check: read registered ARN + external ID
  */
@@ -33,6 +35,7 @@ import type {
   InstanceCreateInput,
   InstanceType,
   InstanceUpdateInput,
+  RegisterInfrastructureInput,
 } from "../../client/instances-types.js";
 
 export interface InstancesCmdOptions {
@@ -213,16 +216,60 @@ export async function runInstancesRegistration(
   }
 }
 
+export type RegisterInfrastructureTiers = Pick<
+  RegisterInfrastructureInput,
+  | "meter_role_arn"
+  | "bus_lifecycle_role_arn"
+  | "workflow_deploy_role_arn"
+  | "attach_control_plane"
+>;
+
+/** Parses `--meter-role-arn`, `--bus-lifecycle-role-arn`, `--workflow-deploy-role-arn`, `--attach-control-plane`. */
+export function parseRegisterTierArgs(args: string[]): RegisterInfrastructureTiers {
+  const getFlag = (name: string): string | undefined => {
+    const idx = args.indexOf(name);
+    if (idx < 0) return undefined;
+    const v = args[idx + 1];
+    if (!v || v.startsWith("--")) throw new Error(`${name} requires a value`);
+    return v;
+  };
+  const meter = getFlag("--meter-role-arn");
+  const bus = getFlag("--bus-lifecycle-role-arn");
+  const workflow = getFlag("--workflow-deploy-role-arn");
+  const attach = args.includes("--attach-control-plane");
+  if ((meter || bus) && !(meter && bus)) {
+    throw new Error(
+      "--meter-role-arn and --bus-lifecycle-role-arn must be given together",
+    );
+  }
+  if (workflow && !meter) {
+    throw new Error(
+      "--workflow-deploy-role-arn requires --meter-role-arn and --bus-lifecycle-role-arn",
+    );
+  }
+  if (attach && !workflow) {
+    throw new Error("--attach-control-plane requires --workflow-deploy-role-arn");
+  }
+  return {
+    ...(meter ? { meter_role_arn: meter } : {}),
+    ...(bus ? { bus_lifecycle_role_arn: bus } : {}),
+    ...(workflow ? { workflow_deploy_role_arn: workflow } : {}),
+    ...(attach ? { attach_control_plane: true } : {}),
+  };
+}
+
 export async function runInstancesRegister(
   crossAccountRoleArn: string,
   region: string | undefined,
   options: InstancesCmdOptions = {},
+  tiers: RegisterInfrastructureTiers = {},
 ): Promise<void> {
   const { client } = await requireCliClient(options);
   try {
     const result = await client.workspace.instances.register_infrastructure({
       cross_account_role_arn: crossAccountRoleArn,
       ...(region ? { region } : {}),
+      ...tiers,
     });
     console.log(JSON.stringify(result, null, 2));
   } catch (err) {
@@ -274,7 +321,7 @@ export function parseCreateInstanceArgs(args: string[]): InstanceCreateInput {
 
   if (!name || !region || !type) {
     throw new Error(
-      "Usage: loxtep instances create --name <n> --region <region> --type <shared|managed|self-hosted> [--plan-id <id>] [--payment-method-id <uuid>] [--cross-account-role-arn <arn> --rstreams-secret-arn <arn> --rstreams-auth-arn <arn>] [--external-id <ext>]",
+      "Usage: loxtep instances create --name <n> --region <region> --type <shared|managed|self-hosted> [--plan-id <id>] [--payment-method-id <uuid>] [--cross-account-role-arn <arn> (required for self-hosted)] [--rstreams-secret-arn <arn>] [--rstreams-auth-arn <arn>] [--external-id <ext>]",
     );
   }
   if (!["shared", "managed", "self-hosted"].includes(type)) {
@@ -284,7 +331,7 @@ export function parseCreateInstanceArgs(args: string[]): InstanceCreateInput {
   }
   if (type === "managed" && !planId) {
     throw new Error(
-      "--plan-id is required for managed instances (starter | pro | enterprise)",
+      "--plan-id is required for managed instances",
     );
   }
   if ((type === "managed" || type === "self-hosted") && !paymentMethodId) {
@@ -293,10 +340,8 @@ export function parseCreateInstanceArgs(args: string[]): InstanceCreateInput {
     );
   }
   if (type === "self-hosted") {
-    if (!roleArn || !secretArn || !authArn) {
-      throw new Error(
-        "self-hosted requires --cross-account-role-arn, --rstreams-secret-arn, and --rstreams-auth-arn",
-      );
+    if (!roleArn) {
+      throw new Error("self-hosted requires --cross-account-role-arn");
     }
   }
 

@@ -7,6 +7,7 @@
 
 import {
   parseCreateInstanceArgs,
+  parseRegisterTierArgs,
   parseUpdateInstanceArgs,
   resolveStreamConfigInstanceId,
 } from "./instances-cmd";
@@ -138,7 +139,25 @@ describe("parseCreateInstanceArgs", () => {
     ).toThrow(/payment-method-id is required/);
   });
 
-  it("rejects self-hosted without any of the three observe_api ARNs", () => {
+  it("accepts self-hosted with only --cross-account-role-arn (#71)", () => {
+    const input = parseCreateInstanceArgs([
+      "--name",
+      "s",
+      "--region",
+      "us-east-1",
+      "--type",
+      "self-hosted",
+      "--payment-method-id",
+      "pm_1",
+      "--cross-account-role-arn",
+      "arn:aws:iam::1:role/R",
+    ]);
+    expect(input.connection_details?.observe_api).toEqual({
+      cross_account_role_arn: "arn:aws:iam::1:role/R",
+    });
+  });
+
+  it("rejects self-hosted without --cross-account-role-arn", () => {
     expect(() =>
       parseCreateInstanceArgs([
         "--name",
@@ -149,11 +168,8 @@ describe("parseCreateInstanceArgs", () => {
         "self-hosted",
         "--payment-method-id",
         "pm_1",
-        "--cross-account-role-arn",
-        "arn:aws:iam::1:role/R",
-        // Missing --rstreams-secret-arn and --rstreams-auth-arn
       ]),
-    ).toThrow(/self-hosted requires/);
+    ).toThrow(/self-hosted requires --cross-account-role-arn/);
   });
 
   it("rejects unknown --type", () => {
@@ -277,5 +293,45 @@ describe("parseUpdateInstanceArgs", () => {
       "--environment-key",
     ]);
     expect(input.environment_key).toBeNull();
+  });
+});
+
+describe("parseRegisterTierArgs", () => {
+  const M = "arn:aws:iam::123456789012:role/meter";
+  const B = "arn:aws:iam::123456789012:role/bus";
+  const W = "arn:aws:iam::123456789012:role/wf";
+
+  it("returns nothing when no tier flag is given", () => {
+    expect(parseRegisterTierArgs(["register"])).toEqual({});
+  });
+
+  it("maps all three tier ARNs and attach", () => {
+    expect(
+      parseRegisterTierArgs([
+        "--meter-role-arn", M,
+        "--bus-lifecycle-role-arn", B,
+        "--workflow-deploy-role-arn", W,
+        "--attach-control-plane",
+      ]),
+    ).toEqual({
+      meter_role_arn: M,
+      bus_lifecycle_role_arn: B,
+      workflow_deploy_role_arn: W,
+      attach_control_plane: true,
+    });
+  });
+
+  it("rejects meter without bus", () => {
+    expect(() => parseRegisterTierArgs(["--meter-role-arn", M])).toThrow(/together/);
+  });
+
+  it("rejects attach without workflow ARN", () => {
+    expect(() =>
+      parseRegisterTierArgs(["--meter-role-arn", M, "--bus-lifecycle-role-arn", B, "--attach-control-plane"]),
+    ).toThrow(/requires --workflow-deploy-role-arn/);
+  });
+
+  it("rejects a flag with no value", () => {
+    expect(() => parseRegisterTierArgs(["--meter-role-arn"])).toThrow(/requires a value/);
   });
 });
