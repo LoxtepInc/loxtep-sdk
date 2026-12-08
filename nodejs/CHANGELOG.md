@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- `loxtep login`, `logout`, `whoami` and `deploy` exit 1 with usage on unknown arguments or flags missing a value, instead of silently ignoring them (e.g. `loxtep deploy list` no longer deploys) (#62).
+
 - Show the real cause when `POST /workflows/projects/{id}/export` fails with the opaque "Project export failed" title (#90).
 
 - `loxtep queue info --instance` now exits 1 with `no_queue` or `not_visible` instead of printing an empty queue with exit 0 (#94).
