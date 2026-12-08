@@ -190,6 +190,25 @@ describe('runProjectsGithubPull / runProjectsGithubPush', () => {
     }
   });
 
+  it('pull uses LOXTEP_PROJECT_ID when no --project-id and no project.json', async () => {
+    const empty = mkdtempSync(join(tmpdir(), 'loxtep-gh-env-'));
+    const prev = process.env.LOXTEP_PROJECT_ID;
+    process.env.LOXTEP_PROJECT_ID = MOCK_IDS.project_id;
+    try {
+      const github_pull = jest.fn().mockResolvedValue({ success: true });
+      const result = await runProjectsGithubPull(mockClient({ github_pull }), {
+        cwd: empty,
+        instanceId: MOCK_IDS.instance_id,
+      });
+      expect(result.exitCode).toBe(0);
+      expect(github_pull).toHaveBeenCalledWith(MOCK_IDS.project_id, expect.any(Object));
+    } finally {
+      if (prev === undefined) delete process.env.LOXTEP_PROJECT_ID;
+      else process.env.LOXTEP_PROJECT_ID = prev;
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
   it('surfaces API errors from github_pull', async () => {
     const client = mockClient({
       github_pull: jest.fn().mockRejectedValue(new Error('upstream 500')),

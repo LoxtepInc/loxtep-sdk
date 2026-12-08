@@ -16,7 +16,7 @@ import { tryLoadProjectConfig, type CliResult } from '../project-context.js';
 import { resolveCloudProject } from './link-cmd.js';
 
 export interface GithubSyncOptions {
-  /** Override project id (else `.loxtep/project.json`). */
+  /** Override project id (else `LOXTEP_PROJECT_ID`, then `.loxtep/project.json`). */
   projectId?: string;
   cwd?: string;
   /** pull: required unless present in `.loxtep/project.json` (attach). */
@@ -34,6 +34,10 @@ async function resolveBoundProjectId(
 ): Promise<{ project_id: string; name: string } | CliResult> {
   const cwd = options.cwd ?? process.cwd();
   let projectId = options.projectId;
+  if (!projectId) {
+    // Deploy-token CI: the token is project-scoped, so LOXTEP_PROJECT_ID names the project.
+    projectId = process.env.LOXTEP_PROJECT_ID?.trim() || undefined;
+  }
   if (!projectId) {
     const loaded = tryLoadProjectConfig(cwd);
     if (!loaded) {

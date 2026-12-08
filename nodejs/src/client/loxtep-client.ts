@@ -1,4 +1,6 @@
+import type { DeployTokenExchangeResponse } from '../auth/deploy-token.js';
 import type { AwsCredentialIdentity } from '@smithy/types';
+import { ValidationError } from '../errors/validation.js';
 import type { LoxtepClientOptions } from './types.js';
 import { LoxtepHttpClient, type RateLimitInfo } from '../http/client.js';
 import { extendClientBaseUrl } from '../config/api-path.js';
@@ -469,6 +471,50 @@ export class LoxtepClient {
       streams: resolved.streams,
       fetch_fn: options.fetch_fn,
       credentials: resolved.aws_credentials,
+    });
+  }
+
+  /**
+   * Build a fully SigV4-signed client from a deploy-token exchange response.
+   *
+   * `exchangeDeployToken()` returns an `access_token` plus STS `aws_credentials`. The
+   * data plane is IAM-gated, so a JWT-only client gets 403s. This helper wires both.
+   *
+   * @throws {ValidationError} when the exchange carries no `aws_credentials`.
+   */
+  static fromDeployTokenExchange(
+    exchange: DeployTokenExchangeResponse,
+    options: {
+      api_url: string;
+      project_id: string;
+      organization_id?: string;
+      instance_id?: string;
+      region?: string;
+      fetch_fn?: typeof fetch;
+    }
+  ): LoxtepClient {
+    const creds = exchange.aws_credentials;
+    if (!creds) {
+      throw new ValidationError(
+        'Deploy-token exchange response has no aws_credentials; cannot SigV4-sign data-plane calls.'
+      );
+    }
+    const expiration = new Date(creds.expiration);
+    return new LoxtepClient({
+      api_url: options.api_url,
+      auth: { type: 'jwt', token: exchange.access_token },
+      project_id: options.project_id,
+      deploy_read_project_id: options.project_id,
+      organization_id: options.organization_id,
+      instance_id: options.instance_id,
+      region: options.region,
+      fetch_fn: options.fetch_fn,
+      credentials: {
+        accessKeyId: creds.access_key_id,
+        secretAccessKey: creds.secret_access_key,
+        sessionToken: creds.session_token,
+        ...(Number.isNaN(expiration.getTime()) ? {} : { expiration }),
+      },
     });
   }
 
