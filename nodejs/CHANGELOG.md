@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `loxtep login`, `logout`, `whoami` and `deploy` exit 1 with usage on unknown arguments or flags missing a value, instead of silently ignoring them (e.g. `loxtep deploy list` no longer deploys) (#62).
+
 ## [0.15.6] - 2026-12-07
 
 ### Added
