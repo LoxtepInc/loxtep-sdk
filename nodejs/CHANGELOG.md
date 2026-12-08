@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `exchangeDeployToken` now accepts only the documented `{ success: true, data }` response and throws on a flat `{ access_token }` body (#128).
+
 ## [0.15.6] - 2026-12-07
 
 ### Added
