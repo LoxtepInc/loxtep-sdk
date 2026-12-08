@@ -11,7 +11,7 @@
  *   loxtep instances stream-config [<id>]
  *   loxtep instances create \
  *     --name <n> --region <region> --type <shared|managed|self-hosted> \
- *     [--plan-id <starter|pro|enterprise>] \
+ *     [--plan-id <plan-id>] \
  *     [--payment-method-id <uuid>] \
  *     [--cross-account-role-arn <arn>] \
  *     [--rstreams-secret-arn <arn>] [--rstreams-auth-arn <arn>] \
@@ -321,7 +321,7 @@ export function parseCreateInstanceArgs(args: string[]): InstanceCreateInput {
 
   if (!name || !region || !type) {
     throw new Error(
-      "Usage: loxtep instances create --name <n> --region <region> --type <shared|managed|self-hosted> [--plan-id <id>] [--payment-method-id <uuid>] [--cross-account-role-arn <arn> --rstreams-secret-arn <arn> --rstreams-auth-arn <arn>] [--external-id <ext>]",
+      "Usage: loxtep instances create --name <n> --region <region> --type <shared|managed|self-hosted> [--plan-id <id>] [--payment-method-id <uuid>] [--cross-account-role-arn <arn> (required for self-hosted)] [--rstreams-secret-arn <arn>] [--rstreams-auth-arn <arn>] [--external-id <ext>]",
     );
   }
   if (!["shared", "managed", "self-hosted"].includes(type)) {
@@ -331,7 +331,7 @@ export function parseCreateInstanceArgs(args: string[]): InstanceCreateInput {
   }
   if (type === "managed" && !planId) {
     throw new Error(
-      "--plan-id is required for managed instances (starter | pro | enterprise)",
+      "--plan-id is required for managed instances",
     );
   }
   if ((type === "managed" || type === "self-hosted") && !paymentMethodId) {
@@ -340,10 +340,8 @@ export function parseCreateInstanceArgs(args: string[]): InstanceCreateInput {
     );
   }
   if (type === "self-hosted") {
-    if (!roleArn || !secretArn || !authArn) {
-      throw new Error(
-        "self-hosted requires --cross-account-role-arn, --rstreams-secret-arn, and --rstreams-auth-arn",
-      );
+    if (!roleArn) {
+      throw new Error("self-hosted requires --cross-account-role-arn");
     }
   }
 

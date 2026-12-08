@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add sync/async `meaning.ontology.list_concepts(filters)` for parity with the TypeScript SDK (#95).
 - Add sync/async `workflows.save_workflow_bundle(..., instance_id=...)` and pass the
   selected Instance through `projects.reindex(..., instance_id=...)`.
 
