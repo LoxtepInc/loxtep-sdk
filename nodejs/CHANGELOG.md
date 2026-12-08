@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- `loxtep projects clone` reports the missing project metadata key on export 409 `project_metadata_unavailable` and no longer prints the "deploy workflows MS" hint (#89).
+
 - `loxtep login`, `logout`, `whoami` and `deploy` exit 1 with usage on unknown arguments or flags missing a value, instead of silently ignoring them (e.g. `loxtep deploy list` no longer deploys) (#62).
 
 - Show the real cause when `POST /workflows/projects/{id}/export` fails with the opaque "Project export failed" title (#90).

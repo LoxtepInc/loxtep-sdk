@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
+import { ConflictError } from '../../errors/resource.js';
 import type { LoxtepClient } from '../../client/loxtep-client.js';
 import type { Project } from '../../client/projects-types.js';
 import type { ProjectWorkspaceExportResult } from '../../client/projects.js';
@@ -270,6 +271,23 @@ async function cloneUnboundExport(
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
+    if (
+      err instanceof ConflictError &&
+      err.details?.code === 'project_metadata_unavailable'
+    ) {
+      const key = err.details.key;
+      return {
+        exitCode: 1,
+        stdout: [],
+        stderr: [
+          `Clone failed (workspace export): ${reason}`,
+          'Export returned 409 project_metadata_unavailable: the project is missing its `.loxtep/project.json` in cloud storage.',
+          typeof key === 'string' && key.length > 0
+            ? `Missing key: ${key}`
+            : 'Missing key: (not reported by the server)',
+        ],
+      };
+    }
     return {
       exitCode: 1,
       stdout: [],

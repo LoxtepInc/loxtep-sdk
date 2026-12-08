@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { ConflictError } from '../../errors/resource.js';
 import type { LoxtepClient } from '../../client/loxtep-client.js';
 import type { Project } from '../../client/projects-types.js';
 import type { ProjectWorkspaceExportResult } from '../../client/projects.js';
@@ -353,6 +354,32 @@ describe('runClone', () => {
       });
       expect(result.exitCode).toBe(1);
       expect(result.stderr.join('\n')).toContain('workspace export');
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('reports missing project metadata on export 409 without the deploy hint', async () => {
+    const parent = makeTempDir('loxtep-clone-export-409');
+    const target = join(parent, 'unbound-demo');
+    const key = 'org/projects/p1/.loxtep/project.json';
+    const client = mockClient({
+      get: UNBOUND,
+      exportError: new ConflictError('Project metadata unavailable', {
+        details: { code: 'project_metadata_unavailable', key },
+      }),
+    });
+    try {
+      const result = await runClone(client, {
+        projectRef: UNBOUND.project_id,
+        dir: target,
+        registryPath: join(registryDir, 'workspaces.json'),
+      });
+      expect(result.exitCode).toBe(1);
+      const stderr = result.stderr.join('\n');
+      expect(stderr).toContain('project_metadata_unavailable');
+      expect(stderr).toContain(key);
+      expect(stderr).not.toContain('deploy workflows MS');
     } finally {
       rmSync(parent, { recursive: true, force: true });
     }
