@@ -6,6 +6,9 @@
 
 - Show the real cause when `POST /workflows/projects/{id}/export` fails with the opaque "Project export failed" title (#90).
 
+- `loxtep queue info --instance` now exits 1 with `no_queue` or `not_visible` instead of printing an empty queue with exit 0 (#94).
+- `exchangeDeployToken` now accepts only the documented `{ success: true, data }` response and throws on a flat `{ access_token }` body (#128).
+
 ## [0.15.6] - 2026-12-07
 
 ### Added
