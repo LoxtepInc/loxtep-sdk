@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `loxtep projects clone` reports the missing project metadata key on export 409 `project_metadata_unavailable` and no longer prints the "deploy workflows MS" hint (#89).
+
 ## [0.15.6] - 2026-12-07
 
 ### Added
