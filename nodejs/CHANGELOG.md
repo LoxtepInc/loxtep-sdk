@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `loxtep instances create --type self-hosted` no longer requires `--rstreams-secret-arn` / `--rstreams-auth-arn` (the API provisions them); only `--cross-account-role-arn` is required. Removed hard-coded plan tier names from help and errors (#71).
+
 ## [0.15.6] - 2026-12-07
 
 ### Added
