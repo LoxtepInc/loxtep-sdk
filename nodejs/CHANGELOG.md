@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Show the real cause when `POST /workflows/projects/{id}/export` fails with the opaque "Project export failed" title (#90).
+
 ## [0.15.6] - 2026-12-07
 
 ### Added
