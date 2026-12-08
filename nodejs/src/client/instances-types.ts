@@ -162,6 +162,14 @@ export interface OnboardingPackage {
 export interface RegisterInfrastructureInput {
   cross_account_role_arn: string;
   region?: string;
+  /** Meter tier role ARN. Requires `bus_lifecycle_role_arn`. */
+  meter_role_arn?: string;
+  /** Bus lifecycle tier role ARN. Requires `meter_role_arn`. */
+  bus_lifecycle_role_arn?: string;
+  /** Workflow deploy tier role ARN. Required when `attach_control_plane` is true. */
+  workflow_deploy_role_arn?: string;
+  /** Explicit consent to record `workflow_deploy_role_arn` (control-plane attach). */
+  attach_control_plane?: boolean;
 }
 
 /** PUT /organizations/{id}/infrastructure response. */
@@ -170,6 +178,10 @@ export interface RegisterInfrastructureResponse {
   data?: {
     organization_id?: string;
     cross_account_role_arn?: string;
+    meter_role_arn?: string;
+    bus_lifecycle_role_arn?: string;
+    workflow_deploy_role_arn?: string;
+    control_plane_attached?: boolean;
     external_id?: string;
     region?: string;
     registered_at?: string;

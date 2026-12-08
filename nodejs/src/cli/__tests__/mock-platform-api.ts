@@ -33,6 +33,12 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+let lastInfraPutBody: Record<string, unknown> = {};
+/** Body of the most recent PUT /organizations/{id}/infrastructure seen by the mock. */
+export function lastInfrastructurePutBody(): Record<string, unknown> {
+  return lastInfraPutBody;
+}
+
 export function successEnvelope(data: unknown): { success: true; data: unknown } {
   return { success: true, data };
 }
@@ -1038,6 +1044,7 @@ export function createDefaultPlatformRoutes(): RouteHandler {
       } catch {
         body = {};
       }
+      lastInfraPutBody = body;
       return jsonResponse(
         successEnvelope({
           organization_id: MOCK_IDS.organization_id,

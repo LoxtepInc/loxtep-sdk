@@ -7,6 +7,7 @@
 
 import {
   parseCreateInstanceArgs,
+  parseRegisterTierArgs,
   parseUpdateInstanceArgs,
   resolveStreamConfigInstanceId,
 } from "./instances-cmd";
@@ -292,5 +293,45 @@ describe("parseUpdateInstanceArgs", () => {
       "--environment-key",
     ]);
     expect(input.environment_key).toBeNull();
+  });
+});
+
+describe("parseRegisterTierArgs", () => {
+  const M = "arn:aws:iam::123456789012:role/meter";
+  const B = "arn:aws:iam::123456789012:role/bus";
+  const W = "arn:aws:iam::123456789012:role/wf";
+
+  it("returns nothing when no tier flag is given", () => {
+    expect(parseRegisterTierArgs(["register"])).toEqual({});
+  });
+
+  it("maps all three tier ARNs and attach", () => {
+    expect(
+      parseRegisterTierArgs([
+        "--meter-role-arn", M,
+        "--bus-lifecycle-role-arn", B,
+        "--workflow-deploy-role-arn", W,
+        "--attach-control-plane",
+      ]),
+    ).toEqual({
+      meter_role_arn: M,
+      bus_lifecycle_role_arn: B,
+      workflow_deploy_role_arn: W,
+      attach_control_plane: true,
+    });
+  });
+
+  it("rejects meter without bus", () => {
+    expect(() => parseRegisterTierArgs(["--meter-role-arn", M])).toThrow(/together/);
+  });
+
+  it("rejects attach without workflow ARN", () => {
+    expect(() =>
+      parseRegisterTierArgs(["--meter-role-arn", M, "--bus-lifecycle-role-arn", B, "--attach-control-plane"]),
+    ).toThrow(/requires --workflow-deploy-role-arn/);
+  });
+
+  it("rejects a flag with no value", () => {
+    expect(() => parseRegisterTierArgs(["--meter-role-arn"])).toThrow(/requires a value/);
   });
 });
