@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## [0.15.6] - 2026-12-07
+
+### Added
+
+- Apply a pinned Shape version and update the Iceberg bucket partition in one SDK request (#148, LoxtepInc/loxtep#5768).
+
+### Fixed
+
+- Pin the patched `fast-xml-parser` version for Node SDK AWS clients (#147).
+
 ## [0.15.5] - 2026-12-07
 
 ### Fixed
