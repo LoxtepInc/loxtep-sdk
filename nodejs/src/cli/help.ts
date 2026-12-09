@@ -196,6 +196,9 @@ Observe
                                          Platform / instance health snapshot.
                                          Omitted range is the last 15 minutes.
                                          Lagging bots include drain rates.
+  observe save-bot <bot-id> --paused true|false --instance <uuid>
+                                         Pause/unpause a bot by saving it (same call as
+                                         Studio; instances:update). Not bots update.
   deployments list [--project-id …] [--instance-id …] [--workflow-id …] [--status …]
   deployments get <deployment_id> [--project-id …] [--include-versions]
                      Poll async deploy status (after loxtep deploy). Names the client project.

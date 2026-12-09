@@ -403,6 +403,7 @@ await client.build.targets.delete('dp_abc123', webhook.consumption_id);
 | `triggers test <id>`                                 | Test trigger                                                      |
 | `triggers reset-backfill <connection_id>`            | Clear one paused MongoDB backfill checkpoint                      |
 | `observe status`                                     | Show observability status (bots)                                   |
+| `observe save-bot <bot-id> --paused true\|false --instance <uuid>` | Pause or unpause a bot by saving it (`POST /observe/cron/save` `{ id, paused }`, `instances:update`) |
 | `queue info <data-product-id>`                       | Queue info by data product id                                      |
 | `queue info --queue <name>`                          | Queue info by queue name                                           |
 | `queue checkpoint <id> --bot <bot-id>`               | Reader checkpoint for data product and bot                         |

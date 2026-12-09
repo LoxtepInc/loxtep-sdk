@@ -68,7 +68,7 @@ import {
 } from "./commands/connectors-cmd.js";
 import { runConnectDiscover } from "./commands/connect-discover-cmd.js";
 import { runTeamDirectoryDiscover } from "./commands/team-directory-cmd.js";
-import { runObserveStatus } from "./commands/observe-cmd.js";
+import { runObserveStatus, runObserveSaveBot } from "./commands/observe-cmd.js";
 import {
   runTriggersList,
   runTriggersGet,
@@ -983,8 +983,16 @@ export async function runCli(argv: string[]): Promise<void> {
       case "observe":
         if (sub === "status") {
         await runObserveStatus({ range: getArg("--range") });
+      } else if (sub === "save-bot") {
+        await runObserveSaveBot(args[2], {
+          instanceId: getArg("--instance"),
+          paused: getArg("--paused"),
+        });
       } else {
-          console.error("Usage: loxtep observe status [--range minute_15|hour|hour_6|day|week]");
+          console.error(
+            "Usage: loxtep observe status [--range minute_15|hour|hour_6|day|week]\n" +
+              "  loxtep observe save-bot <bot-id> --paused true|false --instance <uuid>",
+          );
         process.exitCode = 1;
       }
       break;

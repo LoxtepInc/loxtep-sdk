@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `loxtep observe save-bot <bot-id> --paused true|false --instance <uuid>` and `client.observe.save_bot(bot_id, paused)` pause or unpause a bot by saving it: `POST /observe/cron/save` with exactly `{ id, paused }`, the call Studio makes (`instances:update`; LoxtepInc/loxtep#5774). Failures print `{ code }` on stderr and exit 1: `session_expired`, `permission_denied` (with `required_grant`), or the API's `error_code` such as `runtime_authorization_failed`. `loxtep bots update --paused` stays BYOL custom-Lambda only.
+
 ## [0.15.7] - 2026-12-08
 
 ### Added
