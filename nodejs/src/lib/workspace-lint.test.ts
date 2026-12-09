@@ -191,6 +191,17 @@ describe('lintLocalPackage trigger + upstream regressions', () => {
     expect(result.issues).toEqual([]);
   });
 
+  it('accepts transformation runtime_settings.timeout_threshold 0.65', () => {
+    writeEnrichmentPackage('data-product-trigger');
+    writeJson(dir, `workflows/${WF}/transformations/${XF}.json`, {
+      ...transformation(),
+      runtime_settings: { timeout_threshold: 0.65 },
+    });
+    const result = lintLocalPackage({ projectDir: dir, workflow_id: WF });
+    expect(result.issues).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
   it.each([
     { mode: 'fanout', instances: 2, key: 'mongodb_document_id' },
     { mode: 'partitioning', partition_count: 2, key: 'mongodb_document_id' },

@@ -242,6 +242,38 @@
       "default": {},
       "description": "Connection configuration (non-sensitive settings: auth/transport, trigger ids, data_path). Outbound write policy (table, write_mode, upsert primary_key, batch sizes, conflict_update, etc.) belongs on delivery_config \u2014 not here. configuration.data_path and ingestion_config.data_path are the same record path; when both are set they must match. parent_poll.data_path is only the parent catalog.",
       "properties": {
+        "source_settings": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Instance-specific source policies. Exactly one matching instance_id or environment_key is selected at deployment (exact instance wins). Selected fields replace shared configuration fields, including whole nested policies. No match or ambiguous match refuses deployment. Credentials and CA belong to the selected connector.",
+          "items": {
+            "type": "object",
+            "required": ["configuration"],
+            "properties": {
+              "instance_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environment_key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "configuration": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": ["instance_id"]
+              },
+              {
+                "required": ["environment_key"]
+              }
+            ]
+          }
+        },
         "data_path": {
           "type": "string",
           "description": "Dot path into the HTTP JSON body for this connection's records. `$` means the whole object is one record. Same field as ingestion_config.data_path; the two must not disagree. Whitespace-only is unset. Not a substitute for parent_poll.data_path."
@@ -264,8 +296,35 @@
           "maximum": 32,
           "description": "Concurrent MongoDB lookup requests per invocation; default 4. Not Lambda invocation count."
         },
-        "execution": false
-      }
+        "execution": false,
+        "lookup_source_data_product_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Logical MongoDB capture data product UUID or name to read. Deployment resolves its runtime queue for the selected instance; the capture workflow must already be deployed there. Do not also set the corresponding physical queue field.",
+          "x-lookup": "data_products"
+        },
+        "capture_output_data_product_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Logical MongoDB capture data product UUID or name to write. Deployment resolves its runtime queue for the selected instance; the capture workflow must already be deployed there. Do not also set the corresponding physical queue field.",
+          "x-lookup": "data_products"
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "required": ["lookup_source_data_product_id", "lookup_source_queue"]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "capture_output_data_product_id",
+              "capture_output_queue"
+            ]
+          }
+        }
+      ]
     },
     "metadata": {
       "type": "object",
@@ -557,6 +616,25 @@
         "batch_size": {
           "type": ["integer", "null"],
           "description": "Delivery consumer / Leo stream-read batch size. Distinct from ingestion_config.batch_size (poll batch) and from insert_batch_size (SQL multi-row chunk)."
+        },
+        "write_concurrency": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 32,
+          "default": 1,
+          "description": "Concurrent PostgreSQL delivery transactions on separate pooled connections. Records sharing the configured destination primary key stay in input order. All writers settle before results return for checkpointing. Independent of reader batch_size and SQL insert_batch_size."
+        },
+        "source_operation_field": {
+          "type": "string",
+          "minLength": 1,
+          "description": "PostgreSQL full-row snapshots only. The named input field carries insert, update, replace, delete or backfill and is excluded from SQL. Resolved tombstones delete. Updates and replacements update first and insert missing rows. Other live snapshots insert first and refresh changed conflicts. Untagged snapshots are accepted for retained queue replay."
+        },
+        "column_bind_kinds": {
+          "type": "object",
+          "description": "PostgreSQL destination column bindings. Supply every native SQL array and JSON/JSONB column for the target table. Unlisted columns use scalar binding. When present, the writer skips column discovery. Update this declaration when the destination types change.",
+          "minProperties": 1,
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "enum": ["sql_array", "json", "scalar"] }
         },
         "insert_batch_size": {
           "type": ["integer", "null"],
@@ -875,6 +953,23 @@
                   "description": "Invocations per hour of source queue-position lag, rounded down and bounded by min/max. Default 2."
                 }
               }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["mode", "partition_count", "key"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "const": "partitioning" },
+            "partition_count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 256
+            },
+            "key": {
+              "const": "queue_file",
+              "description": "Assign each live queue file to one independent reader before decoding. Ordering is local to a worker."
             }
           }
         },
