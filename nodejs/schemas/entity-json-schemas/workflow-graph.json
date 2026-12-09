@@ -23,6 +23,11 @@
     "project_id": { "type": "string", "format": "uuid" },
     "version": { "type": "integer", "minimum": 1 },
     "built_at": { "type": "string", "format": "date-time" },
+    "workspace_revision": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "Digest of the selected workflow root and flow-scoped graph entities; not a Git commit."
+    },
     "applied_template_digest": { "type": ["string", "null"] },
     "workflow": {
       "type": "object",
@@ -72,6 +77,11 @@
         "runtime_mapping"
       ],
       "properties": {
+        "workspace_revision": {
+          "type": ["string", "null"],
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "description": "Workflow definition digest applied by this deployment, or null if unverified."
+        },
         "deployment_id": { "type": ["string", "null"], "format": "uuid" },
         "deployed_at": { "type": ["string", "null"], "format": "date-time" },
         "version_id": { "type": ["string", "null"], "format": "uuid" },

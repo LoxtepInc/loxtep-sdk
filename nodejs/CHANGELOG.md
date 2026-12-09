@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `loxtep lint` accepts transformation `runtime_settings.timeout_threshold` (a fraction greater than 0 and at most 1, default 0.85). Entity schemas are pinned to LoxtepInc/loxtep `0b7bf992c`, which also brings connection `source_settings` and logical capture ids, and workflow-graph `workspace_revision` (LoxtepInc/loxtep#5887).
+
 ## [0.15.8] - 2026-12-09
 
 ### Added

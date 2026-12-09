@@ -164,6 +164,13 @@
       "type": ["object", "null"],
       "description": "Native runtime tuning. Event writes use the default durable mode unless explicitly changed.",
       "properties": {
+        "timeout_threshold": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.85,
+          "description": "Fraction of remaining Lambda time available for processing before shutdown. Defaults to 0.85."
+        },
         "event_writer": {
           "type": ["object", "null"],
           "properties": {
@@ -404,6 +411,23 @@
                   "description": "Invocations per hour of source queue-position lag, rounded down and bounded by min/max. Default 2."
                 }
               }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["mode", "partition_count", "key"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "const": "partitioning" },
+            "partition_count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 256
+            },
+            "key": {
+              "const": "queue_file",
+              "description": "Assign each live queue file to one independent reader before decoding. Ordering is local to a worker."
             }
           }
         },
