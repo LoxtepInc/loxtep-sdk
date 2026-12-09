@@ -196,16 +196,9 @@ Observe
                                          Platform / instance health snapshot.
                                          Omitted range is the last 15 minutes.
                                          Lagging bots include drain rates.
-  observe pause <bot-id> --instance <uuid>
-                                         Pause one workflow-managed bot (instances:update).
-  observe checkpoint <bot-id> --instance <uuid>
-                                         Node checkpoint with paused/idle (instances:read).
-  observe set-checkpoint <bot-id> --instance <uuid> --queue queue:<id>
-      --expected <current-eid> --position <new-eid> --confirm
-                                         Compare-and-set one queue; node must be paused and
-                                         idle (node_not_idle). Stays paused (instances:update).
-  observe resume <bot-id> --instance <uuid>
-                                         Resume the bot (instances:update).
+  observe save-bot <bot-id> --paused true|false --instance <uuid>
+                                         Pause/unpause a bot by saving it (same call as
+                                         Studio; instances:update). Not bots update.
   deployments list [--project-id …] [--instance-id …] [--workflow-id …] [--status …]
   deployments get <deployment_id> [--project-id …] [--include-versions]
                      Poll async deploy status (after loxtep deploy). Names the client project.

@@ -68,13 +68,7 @@ import {
 } from "./commands/connectors-cmd.js";
 import { runConnectDiscover } from "./commands/connect-discover-cmd.js";
 import { runTeamDirectoryDiscover } from "./commands/team-directory-cmd.js";
-import {
-  runObserveStatus,
-  runObservePause,
-  runObserveResume,
-  runObserveCheckpoint,
-  runObserveSetCheckpoint,
-} from "./commands/observe-cmd.js";
+import { runObserveStatus, runObserveSaveBot } from "./commands/observe-cmd.js";
 import {
   runTriggersList,
   runTriggersGet,
@@ -989,29 +983,15 @@ export async function runCli(argv: string[]): Promise<void> {
       case "observe":
         if (sub === "status") {
         await runObserveStatus({ range: getArg("--range") });
-      } else if (sub === "pause") {
-        await runObservePause(args[2], { instanceId: getArg("--instance") });
-      } else if (sub === "resume") {
-        await runObserveResume(args[2], { instanceId: getArg("--instance") });
-      } else if (sub === "checkpoint") {
-        await runObserveCheckpoint(args[2], { instanceId: getArg("--instance") });
-      } else if (sub === "set-checkpoint") {
-        await runObserveSetCheckpoint(args[2], {
+      } else if (sub === "save-bot") {
+        await runObserveSaveBot(args[2], {
           instanceId: getArg("--instance"),
-          queue: getArg("--queue"),
-          expected: getArg("--expected"),
-          position: getArg("--position"),
-          confirm: args.includes("--confirm"),
+          paused: getArg("--paused"),
         });
       } else {
           console.error(
-            [
-              "Usage: loxtep observe status [--range minute_15|hour|hour_6|day|week]",
-              "  loxtep observe pause <bot-id> --instance <uuid>",
-              "  loxtep observe checkpoint <bot-id> --instance <uuid>",
-              "  loxtep observe set-checkpoint <bot-id> --instance <uuid> --queue queue:<id> --expected <eid> --position <eid> --confirm",
-              "  loxtep observe resume <bot-id> --instance <uuid>",
-            ].join("\n"),
+            "Usage: loxtep observe status [--range minute_15|hour|hour_6|day|week]\n" +
+              "  loxtep observe save-bot <bot-id> --paused true|false --instance <uuid>",
           );
         process.exitCode = 1;
       }

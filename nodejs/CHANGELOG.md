@@ -4,7 +4,7 @@
 
 ### Added
 
-- `loxtep observe pause|checkpoint|set-checkpoint|resume` and `client.observe.pause_node` / `resume_node` / `get_node_checkpoint` / `set_node_checkpoint` pause a workflow-managed bot, show `paused`/`idle`, compare-and-set one queue checkpoint, and resume it (LoxtepInc/loxtep#5774). Failures print `{ code }` on stderr and exit 1: `session_expired`, `permission_denied` (with `required_grant`), `runtime_authorization_failed`, or the node store's own code such as `node_not_idle` or `checkpoint_conflict`. This is not `loxtep bots update --paused`, which only manages BYOL custom Lambdas.
+- `loxtep observe save-bot <bot-id> --paused true|false --instance <uuid>` and `client.observe.save_bot(bot_id, paused)` pause or unpause a bot by saving it: `POST /observe/cron/save` with exactly `{ id, paused }`, the call Studio makes (`instances:update`; LoxtepInc/loxtep#5774). Failures print `{ code }` on stderr and exit 1: `session_expired`, `permission_denied` (with `required_grant`), or the API's `error_code` such as `runtime_authorization_failed`. `loxtep bots update --paused` stays BYOL custom-Lambda only.
 
 ## [0.15.7] - 2026-12-08
 
