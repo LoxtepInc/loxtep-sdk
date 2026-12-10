@@ -16,6 +16,7 @@ import { waitForUpdateCheck } from './update-notifier.js';
 import { AuthenticationError, sessionExpiredError } from '../errors/auth.js';
 import { resolveDeployTokenInputs } from './deploy-token-resolve.js';
 import { exchangeDeployToken } from '../auth/deploy-token.js';
+import { createApiTokenSession } from '../auth/api-token-session.js';
 
 export interface CreateCliClientOptions {
   configFilePath?: string;
@@ -248,6 +249,44 @@ async function createDeployTokenAuthContext(
 }
 
 /**
+ * Server API-token path. Used when LOXTEP_API_TOKEN is set and no deploy token is.
+ * Re-exchanges the long-lived secret before the JWT or STS session expires.
+ */
+async function createApiTokenAuthContext(
+  options: CreateCliClientOptions,
+  config: Awaited<ReturnType<typeof loadConfig>>
+): Promise<CliAuthContext | null> {
+  const apiToken = process.env.LOXTEP_API_TOKEN?.trim();
+  if (!apiToken) return null;
+  const api_url = resolveCliApiUrl(config, null, { configFilePath: options.configFilePath });
+  if (!api_url) return null;
+
+  const session = createApiTokenSession({
+    apiUrl: api_url,
+    apiToken,
+    instanceId: config.instance_id,
+    fetchFn: options.fetch_fn,
+    onCredentials: credentials => {
+      if (!credentials.sessionToken) return;
+      options.on_after_refresh?.({
+        access_token: '',
+        refresh_token: '',
+        expires_in: 0,
+        expires_at: credentials.expiration?.toISOString() ?? new Date().toISOString(),
+        aws_credentials: {
+          access_key_id: credentials.accessKeyId,
+          secret_access_key: credentials.secretAccessKey,
+          session_token: credentials.sessionToken,
+          expiration: credentials.expiration?.toISOString() ?? new Date().toISOString(),
+        },
+      });
+    },
+  });
+
+  return { api_url, get_token: session.get_token, refresh_auth: session.refresh_auth };
+}
+
+/**
  * Shared CLI auth: proactive refresh near JWT expiry + {@link LoxtepHttpClient} 401 retry via refresh_auth.
  */
 export async function createCliAuthContext(
@@ -259,6 +298,9 @@ export async function createCliAuthContext(
   // interactive credentials when LOXTEP_DEPLOY_TOKEN is set.
   const deployCtx = await createDeployTokenAuthContext(options, config);
   if (deployCtx) return deployCtx;
+
+  const apiTokenCtx = await createApiTokenAuthContext(options, config);
+  if (apiTokenCtx) return apiTokenCtx;
 
   const resolved = await resolveCliAccessToken({
     credentialsPath: options.credentialsPath,

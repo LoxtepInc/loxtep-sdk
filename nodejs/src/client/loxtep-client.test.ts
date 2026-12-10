@@ -21,6 +21,29 @@ describe('LoxtepClient', () => {
     expect(typeof client.metrics.get_reporter).toBe('function');
   });
 
+  it('copies a later STS session into the credentials object an open writer already holds', () => {
+    const creds = { accessKeyId: 'ASIAOLD', secretAccessKey: 'secret-old', sessionToken: 'sess-old' };
+    const client = new LoxtepClient({
+      url_resolution: 'legacy',
+      api_url: 'https://api.example.com',
+      auth: { type: 'jwt', token: 'x' },
+      credentials: creds,
+    });
+    const expiration = new Date(Date.now() + 900_000);
+    client.set_aws_credentials({
+      accessKeyId: 'ASIANEW',
+      secretAccessKey: 'secret-new',
+      sessionToken: 'sess-new',
+      expiration,
+    });
+    expect(creds).toEqual({
+      accessKeyId: 'ASIANEW',
+      secretAccessKey: 'secret-new',
+      sessionToken: 'sess-new',
+      expiration,
+    });
+  });
+
   it('should expose ten MCP-aligned namespaces plus top-level I/O', () => {
     const client = new LoxtepClient({
       url_resolution: 'legacy',

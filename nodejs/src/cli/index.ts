@@ -12,6 +12,7 @@ import { parseArgs } from "node:util";
 import { runLogin } from "./commands/login.js";
 import { runLogout } from "./commands/logout.js";
 import { runWhoami } from "./commands/whoami.js";
+import { runApiTokens, runDeployTokens } from "./commands/tokens-cmd.js";
 import { runAttach } from "./commands/attach-cmd.js";
 import {
   runConfigList,
@@ -346,6 +347,12 @@ export async function runCli(argv: string[]): Promise<void> {
         if (!validateCommandArgs("whoami", args.slice(1), { boolean: ["--debug"], value: [] })) break;
         await runWhoami({ debug: args.includes("--debug") });
       break;
+      case "api-tokens":
+        await runApiTokens(args.slice(1));
+        break;
+      case "deploy-tokens":
+        await runDeployTokens(args.slice(1));
+        break;
       case "init": {
         const templateIdx = args.indexOf("--template");
         const templateSlug =

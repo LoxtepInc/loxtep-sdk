@@ -56,11 +56,12 @@ are no unauthenticated endpoints.
 | Surface | How auth is provided                                                                                                                      |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | **CLI** | `loxtep login` stores credentials in `./.loxtep/credentials.json` (cwd; `--global` for `~/.loxtep/`).                                     |
-| **SDK** | `LOXTEP_AUTH_TOKEN` env var, or project-local then global `credentials.json`.                                                             |
+| **SDK** | `LOXTEP_DEPLOY_TOKEN`, then `LOXTEP_API_TOKEN`, then `LOXTEP_AUTH_TOKEN`, then project-local and global `credentials.json`. A long-lived process passes `auth: { type: 'api_token', token }`. |
 | **MCP** | OAuth 2.1 + PKCE against `https://mcp.loxtep.io/ai/mcp/stream`. The browser flow runs on first connect; tokens refresh in the background. |
 
-SDK auth precedence: `LOXTEP_AUTH_TOKEN` → `~/.loxtep/credentials.json`. When a
-workspace exists, the SDK also auto-resolves `api_url`, `project_id`, and
+SDK auth precedence: `LOXTEP_DEPLOY_TOKEN` → `LOXTEP_API_TOKEN` →
+`LOXTEP_AUTH_TOKEN` → `.loxtep/credentials.json` → `~/.loxtep/credentials.json`.
+When a workspace exists, the SDK also auto-resolves `api_url`, `project_id`, and
 `instance_id` from `.loxtep/project.json`.
 
 ### CI deploy tokens (headless, no browser/MFA)
@@ -83,7 +84,8 @@ scope rather than a person.
 
 ```bash
 # CI
-export LOXTEP_DEPLOY_TOKEN="lxdt_…"      # from: loxtep deploy-tokens create (admin, once)
+loxtep deploy-tokens create --name ci    # person login; prints lxdt_ once
+export LOXTEP_DEPLOY_TOKEN="lxdt_…"
 export LOXTEP_PROJECT_ID="<project-uuid>"
 export LOXTEP_ACTOR="$GITHUB_SHA"        # optional, for audit
 loxtep deploy                            # exchanges, signs, deploys — no human
@@ -93,6 +95,33 @@ The CLI performs the exchange for you. It returns a
 project-scoped JWT **and** short-lived AWS credentials, so the SDK signs the
 IAM-gated data plane exactly as an interactive session does. A revoked deploy
 token, or one whose owner left the org, fails the next exchange.
+
+`loxtep deploy-tokens list` and `loxtep deploy-tokens revoke <deploy_token_id>`
+manage tokens already issued. List never prints the secret. Omit `--project-id`
+on create to allow any project in the organization; repeat it to pin an allow-list.
+
+### API tokens (long-lived process, no browser)
+
+A person issues one org-scoped API token and selects a role at or below their
+own (`integration`, `engineer`, `viewer`, or `admin`). The token is not pinned
+to a project. `integration` can read the data product and the instance stream
+config. Bus read and write come from the short-lived STS credentials the SDK
+exchanges, not from extra role permissions.
+
+```bash
+loxtep api-tokens create --name patch-login --role integration
+# prints lxat_ once — put it in the process environment, not credentials.json
+export LOXTEP_API_TOKEN="lxat_…"
+export LOXTEP_API_URL="https://api.loxtep.io"
+export LOXTEP_ORGANIZATION_ID="<org-uuid>"
+export LOXTEP_PROJECT_ID="<project-uuid>"
+export LOXTEP_INSTANCE_ID="<instance-uuid>"
+```
+
+`loxtep api-tokens list` and `loxtep api-tokens revoke <api_token_id>` manage
+tokens already issued. Create and revoke require a person login with
+`api_tokens:create` or `api_tokens:revoke` (admin or engineer). The CLI does
+not store the secret.
 
 ---
 
@@ -110,6 +139,10 @@ internal to the SDK and are not shown in CLI help.
 | `loxtep login [--console]`                                       | Authenticate. Browser by default; `--console` for email/password/TOTP.                                                                                      | n/a                 |
 | `loxtep logout`                                                  | Remove stored credentials.                                                                                                                                  | required            |
 | `loxtep whoami`                                                  | Print the current user, organization, and workspace scope pin (`project_id`, attached Instance id, `environment_key` when resolvable).                     | required            |
+| `loxtep api-tokens create --name <n> --role <name\|id>`          | Issue an org API token (`lxat_`). Prints the secret once. Does not write `credentials.json`.                                                                 | required            |
+| `loxtep api-tokens list \| revoke <api_token_id>`                | List or revoke API tokens. List never prints the secret.                                                                                                    | required            |
+| `loxtep deploy-tokens create --name <n> [--project-id <uuid>]`   | Issue a CI deploy token (`lxdt_`). Prints the secret once. Repeat `--project-id` to pin projects.                                                           | required            |
+| `loxtep deploy-tokens list \| revoke <deploy_token_id>`          | List or revoke deploy tokens. List never prints the secret.                                                                                                 | required            |
 | `loxtep init [--template <slug>]`                                | Scaffold a workspace; with `--template`, materialize the full template incl. `AGENTS.md` + a default skill. Prints Getting Started + Quick Reference links. | optional            |
 | `loxtep attach [--instance <id>]`                                | Link the workspace to an Instance; writes `instance_id` + `api_url` into `.loxtep/project.json`.                                                            | required            |
 | `loxtep generate`                                                | Compile workspace context → `.loxtep/generated/index.ts`; validate skills; print per-type counts.                                                           | required + attached |
@@ -162,6 +195,8 @@ loxtep connectors test <connector_id>
 loxtep connectors list-entities <connector_id>
 loxtep connectors capture-samples <connector_id> --entity-type <name> [--limit N]
 loxtep domains list | get <id>
+loxtep api-tokens create --name <n> --role <name|id> | list | revoke <api_token_id>
+loxtep deploy-tokens create --name <n> [--project-id <uuid> ...] | list | revoke <deploy_token_id>
 loxtep instances list | get <id> | stream-config [<id>]
 loxtep standards list | get <id>
 loxtep data-contracts list | get <id>

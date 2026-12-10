@@ -18,8 +18,9 @@ import gzip
 import json
 import time
 import uuid
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Mapping, Optional
 
+from .aws_credentials import boto_client_kwargs, session_token
 from .config import StreamConfig
 
 # Events whose JSON exceeds 600 KiB are offloaded to S3 (matches leo-sdk's
@@ -82,6 +83,7 @@ class LoxtepStreamWriter:
         kinesis_client: Any = None,
         s3_client: Any = None,
         firehose_client: Any = None,
+        aws_credentials: Optional[Mapping[str, str]] = None,
     ) -> None:
         if not config.is_writable:
             raise StreamBusUnavailableError(
@@ -112,9 +114,16 @@ class LoxtepStreamWriter:
         self._buffered_bytes = 0
         self._closed = False
         self._s3_file_count = 0
+        self._aws_credentials = aws_credentials
+        self._pinned_kinesis = kinesis_client is not None
+        self._pinned_s3 = s3_client is not None
+        self._pinned_firehose = firehose_client is not None
         self._client = kinesis_client if kinesis_client is not None else self._make_client()
+        self._built_token = session_token(aws_credentials)
         self._s3 = s3_client  # lazily created only if a large payload is offloaded
+        self._s3_token = self._built_token if s3_client is not None else None
         self._firehose = firehose_client
+        self._firehose_token = self._built_token if firehose_client is not None else None
 
     def _make_client(self) -> Any:
         try:
@@ -123,10 +132,27 @@ class LoxtepStreamWriter:
             raise StreamBusUnavailableError(
                 "boto3 is required for stream-bus writes. Install with: pip install loxtep[streams]"
             ) from exc
-        return boto3.client("kinesis", region_name=self._config.region)
+        return boto3.client("kinesis", **boto_client_kwargs(self._config.region, self._aws_credentials))
+
+    def _ensure_kinesis(self) -> Any:
+        """Rebuild when the API-token session has rotated STS. Injected clients stay."""
+        if self._pinned_kinesis:
+            return self._client
+        token = session_token(self._aws_credentials)
+        if self._client is None or token != self._built_token:
+            self._client = self._make_client()
+            self._built_token = token
+            if not self._pinned_s3:
+                self._s3 = None
+                self._s3_token = None
+            if not self._pinned_firehose:
+                self._firehose = None
+                self._firehose_token = None
+        return self._client
 
     def _make_s3(self) -> Any:
-        if self._s3 is not None:
+        token = session_token(self._aws_credentials)
+        if self._s3 is not None and (self._pinned_s3 or token == self._s3_token):
             return self._s3
         try:
             import boto3  # noqa: PLC0415
@@ -134,17 +160,22 @@ class LoxtepStreamWriter:
             raise StreamBusUnavailableError(
                 "boto3 is required for large-payload S3 offload."
             ) from exc
-        self._s3 = boto3.client("s3", region_name=self._config.region)
+        self._s3 = boto3.client("s3", **boto_client_kwargs(self._config.region, self._aws_credentials))
+        self._s3_token = token
         return self._s3
 
     def _make_firehose(self) -> Any:
-        if self._firehose is not None:
+        token = session_token(self._aws_credentials)
+        if self._firehose is not None and (self._pinned_firehose or token == self._firehose_token):
             return self._firehose
         try:
             import boto3  # noqa: PLC0415
         except ImportError as exc:  # pragma: no cover - env dependent
             raise StreamBusUnavailableError("boto3 is required for volume writes.") from exc
-        self._firehose = boto3.client("firehose", region_name=self._config.region)
+        self._firehose = boto3.client(
+            "firehose", **boto_client_kwargs(self._config.region, self._aws_credentials)
+        )
+        self._firehose_token = token
         return self._firehose
 
     def write(self, business_object: Any, *, event_source_timestamp: Optional[int] = None) -> None:
@@ -277,7 +308,9 @@ class LoxtepStreamWriter:
         for attempt in range(self._max_attempts):
             if attempt:
                 time.sleep(attempt * 0.1)
-            resp = self._client.put_records(Records=pending, StreamName=self._config.kinesis_stream)
+            resp = self._ensure_kinesis().put_records(
+                Records=pending, StreamName=self._config.kinesis_stream
+            )
             failed = resp.get("FailedRecordCount", 0) if isinstance(resp, dict) else 0
             if not failed:
                 return

@@ -7,9 +7,11 @@ Use one base URL everywhere:
 - **SDK / CLI:** `LOXTEP_API_URL` or `config.json` → `api_url`
 - **Loxtep MCP:** hosted only — connect with a URL and OAuth 2.1 (PKCE), not a local login
 
-The CLI and SDK resolve tokens in this order: **`LOXTEP_AUTH_TOKEN`** →
-project-local **`.loxtep/credentials.json`** → **`~/.loxtep/credentials.json`**
-(written by `loxtep login`). MCP auth is separate — it's a hosted server, so it
+The CLI resolves tokens in this order: **`LOXTEP_DEPLOY_TOKEN`** →
+**`LOXTEP_API_TOKEN`** → **`LOXTEP_AUTH_TOKEN`** → project-local
+**`.loxtep/credentials.json`** → **`~/.loxtep/credentials.json`** (written by
+`loxtep login`). A long-lived process passes `auth: { type: 'api_token', token }`
+instead of a person JWT. MCP auth is separate — it's a hosted server, so it
 authenticates via its own OAuth flow in the MCP client, not this file.
 
 ## When to use what

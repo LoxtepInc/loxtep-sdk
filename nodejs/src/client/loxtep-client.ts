@@ -1,5 +1,23 @@
 import type { DeployTokenExchangeResponse } from '../auth/deploy-token.js';
+import { createApiTokenSession } from '../auth/api-token-session.js';
 import type { AwsCredentialIdentity } from '@smithy/types';
+
+/**
+ * Smithy marks credential fields readonly. An open writer keeps the object it
+ * was given and reads the keys when it signs, so a refresh writes the new STS
+ * values into that same object.
+ */
+type MutableAwsCredentials = {
+  accessKeyId: string;
+  secretAccessKey: string;
+  sessionToken?: string;
+  expiration?: Date;
+  accountId?: string;
+};
+
+function asMutableAwsCredentials(credentials: AwsCredentialIdentity): MutableAwsCredentials {
+  return credentials as MutableAwsCredentials;
+}
 import { ValidationError } from '../errors/validation.js';
 import type { LoxtepClientOptions } from './types.js';
 import { LoxtepHttpClient, type RateLimitInfo } from '../http/client.js';
@@ -124,7 +142,7 @@ export class LoxtepClient {
   private _pendingStreamResources?: ConfigurationResources;
   private _rsdkResolutionAttempted = false;
   /** Login STS (BusWriter) — must be passed into leo-sdk or writes use the wrong account. */
-  private _awsCredentials?: AwsCredentialIdentity;
+  private _awsCredentials?: MutableAwsCredentials;
 
   /** Session & org context (MCP: loxtep_session). */
   readonly session: ReturnType<typeof createSessionApi>;
@@ -193,8 +211,22 @@ export class LoxtepClient {
     this.instance_id = options.instance_id;
 
     const auth = options.auth;
+    const apiTokenSession =
+      !options.get_token && auth.type === 'api_token'
+        ? createApiTokenSession({
+            apiUrl: this.api_url,
+            apiToken: auth.token,
+            instanceId: options.instance_id,
+            fetchFn: options.fetch_fn,
+            onCredentials: credentials => {
+              this.set_aws_credentials(credentials);
+            },
+          })
+        : null;
     const getToken =
-      options.get_token ?? (auth.type === 'jwt' ? async () => auth.token : async () => null);
+      options.get_token ??
+      apiTokenSession?.get_token ??
+      (auth.type === 'jwt' ? async () => auth.token : async () => null);
     this._http = new LoxtepHttpClient({
       base_url: this.api_url.replace(/\/$/, ''),
       use_platform_path_resolution: !useLegacy,
@@ -202,7 +234,7 @@ export class LoxtepClient {
       region: options.region,
       fetch_fn: options.fetch_fn,
       credentials: options.credentials,
-      refresh_auth: options.refresh_auth,
+      refresh_auth: options.refresh_auth ?? apiTokenSession?.refresh_auth,
       default_headers: {
         ...(options.client_surface
           ? { 'x-loxtep-client': options.client_surface }
@@ -219,7 +251,9 @@ export class LoxtepClient {
     // (fs.existsSync({})) and is unnecessary for REST-only CLI/SDK use. Keep the
     // resolved bus config and materialize on first resolve_stream_sdk() call.
     this._rsdk = prebuiltSdk;
-    this._awsCredentials = options.credentials;
+    this._awsCredentials = options.credentials
+      ? asMutableAwsCredentials(options.credentials)
+      : undefined;
     this._pendingStreamResources = prebuiltSdk
       ? undefined
       : resolveStreamsConfiguration(busPartial);
@@ -407,11 +441,37 @@ export class LoxtepClient {
     return this._dataProductsApi.get_reader(name_or_id, options);
   }
 
-  /** Update SigV4 credentials used by the HTTP layer (e.g. CLI after refresh returns STS). */
+  /**
+   * Update SigV4 and bus credentials (CLI refresh, or an API-token re-exchange).
+   * An open writer holds the same credentials object the AWS clients sign with,
+   * so a later session copies new keys into that object instead of replacing it.
+   */
   set_aws_credentials(credentials: AwsCredentialIdentity | null): void {
-    this._http.setAwsCredentials(credentials);
-    this._awsCredentials = credentials ?? undefined;
-    // Force stream SDK rebuild so BusWriter STS lands on Kinesis/DDB clients.
+    if (!credentials) {
+      this._http.setAwsCredentials(null);
+      this._awsCredentials = undefined;
+      this._dropStreamSdk();
+      return;
+    }
+    const current = this._awsCredentials;
+    if (current) {
+      current.accessKeyId = credentials.accessKeyId;
+      current.secretAccessKey = credentials.secretAccessKey;
+      if (credentials.sessionToken) current.sessionToken = credentials.sessionToken;
+      else delete current.sessionToken;
+      if (credentials.expiration) current.expiration = credentials.expiration;
+      else delete current.expiration;
+      this._http.setAwsCredentials(current);
+      return;
+    }
+    const stored = asMutableAwsCredentials(credentials);
+    this._awsCredentials = stored;
+    this._http.setAwsCredentials(stored);
+    // The runtime was built on the default chain before STS arrived.
+    if (this._rsdk) this._dropStreamSdk();
+  }
+
+  private _dropStreamSdk(): void {
     if (!this._pendingStreamResources && this._rsdk) {
       const cfg = this._rsdk.configuration?.resources;
       if (cfg) {

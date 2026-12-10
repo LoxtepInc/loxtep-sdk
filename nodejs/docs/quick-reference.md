@@ -216,8 +216,12 @@ Other commands:
 
 ```bash
 pnpm exec loxtep login
+pnpm exec loxtep api-tokens create --name patch-login --role integration
+pnpm exec loxtep deploy-tokens create --name ci
 pnpm exec loxtep config export --from-connector "<connector_id>" --format json
 ```
+
+`api-tokens` and `deploy-tokens` also `list` and `revoke <id>`. Create prints the secret once and does not write `credentials.json`.
 
 ---
 
@@ -225,12 +229,14 @@ pnpm exec loxtep config export --from-connector "<connector_id>" --format json
 
 CLI and `fromWorkspace()` resolve tokens in this order:
 
-1. `LOXTEP_AUTH_TOKEN` (CLI) / `LOXTEP_TOKEN` (auto-config env)
-2. Project-local `.loxtep/credentials.json`
-3. `~/.loxtep/credentials.json` (from `loxtep login`)
+1. `LOXTEP_DEPLOY_TOKEN` (`lxdt_`, CI)
+2. `LOXTEP_API_TOKEN` (`lxat_`, long-lived process)
+3. `LOXTEP_AUTH_TOKEN` (CLI) / `LOXTEP_TOKEN` (auto-config env)
+4. Project-local `.loxtep/credentials.json`
+5. `~/.loxtep/credentials.json` (from `loxtep login`)
 
-Pass `auth: { type: 'jwt', token }` explicitly when constructing `LoxtepClient`
-in application code.
+Pass `auth: { type: 'jwt', token }` or `auth: { type: 'api_token', token }`
+explicitly when constructing `LoxtepClient` in application code.
 
 ---
 

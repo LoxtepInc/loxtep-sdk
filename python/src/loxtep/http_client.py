@@ -93,6 +93,9 @@ class LoxtepHttpClient:
         self._last_rate_limit: Optional[RateLimitInfo] = None
         self._client = httpx.Client(timeout=timeout)
 
+    def replace_credentials(self, credentials: Optional[Mapping[str, str]]) -> None:
+        self._credentials = dict(credentials) if credentials else None
+
     def close(self) -> None:
         self._client.close()
 
@@ -209,6 +212,9 @@ class AsyncLoxtepHttpClient:
         self._region = region or "us-east-1"
         self._last_rate_limit: Optional[RateLimitInfo] = None
         self._client = httpx.AsyncClient(timeout=timeout)
+
+    def replace_credentials(self, credentials: Optional[Mapping[str, str]]) -> None:
+        self._credentials = dict(credentials) if credentials else None
 
     async def aclose(self) -> None:
         await self._client.aclose()

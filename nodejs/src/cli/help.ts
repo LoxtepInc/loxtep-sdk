@@ -18,6 +18,15 @@ Authentication
                      Saves to ./.loxtep/credentials.json by default (--global for ~/.loxtep)
   logout             Remove stored credentials (--local / --global to force scope)
   whoami             Print user, organization, and workspace scope (project + Instance pin)
+  api-tokens create --name <name> --role <name|id> [--expires-at <iso>]
+                     Issue an org API token (lxat_). The secret prints once and
+                     is not saved. --role is a role at or below yours.
+                     integration reads the product and stream config.
+  api-tokens list | revoke <api_token_id>
+  deploy-tokens create --name <name> [--project-id <uuid> ...] [--expires-at <iso>]
+                     Issue a CI deploy token (lxdt_). Omit --project-id for any
+                     project in the organization.
+  deploy-tokens list | revoke <deploy_token_id>
 
 Workspace
   init [--template <slug>] [--project-id <uuid>] [--create-repo | --from-repo <url>]

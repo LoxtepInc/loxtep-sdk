@@ -107,6 +107,34 @@ pnpm exec loxtep login --email you@company.com --password '…'
 export LOXTEP_AUTH_TOKEN="your-jwt-token"
 ```
 
+**Long-lived process** (a server or login hook that publishes events): a person issues one org API token and selects a role at or below their own. The `integration` role can read the data product and the instance stream config. Bus read and write are the short-lived STS credentials the SDK exchanges, not extra role permissions. Issue it while logged in, then put the secret in the process environment and keep one client for the life of the process:
+
+```bash
+loxtep api-tokens create --name patch-login --role integration
+```
+
+The secret prints once. `loxtep api-tokens list` and `loxtep api-tokens revoke <id>` never print it. A CI job uses `loxtep deploy-tokens create --name ci` (`lxdt_`) instead.
+
+```bash
+export LOXTEP_API_URL="https://api.loxtep.io"
+export LOXTEP_API_TOKEN="lxat_..."
+export LOXTEP_ORGANIZATION_ID="..."
+export LOXTEP_PROJECT_ID="..."
+export LOXTEP_INSTANCE_ID="..."
+```
+
+```ts
+const client = new LoxtepClient({
+  api_url: process.env.LOXTEP_API_URL!,
+  auth: { type: 'api_token', token: process.env.LOXTEP_API_TOKEN! },
+  organization_id: process.env.LOXTEP_ORGANIZATION_ID,
+  project_id: process.env.LOXTEP_PROJECT_ID,
+  instance_id: process.env.LOXTEP_INSTANCE_ID,
+});
+```
+
+The SDK exchanges that secret for a 15-minute session and refreshes it before expiry. No person has to log in again. The CLI checks `LOXTEP_DEPLOY_TOKEN`, then `LOXTEP_API_TOKEN`, then `LOXTEP_AUTH_TOKEN` or `credentials.json`.
+
 ---
 
 ## Step 3: Scaffold a Workspace
