@@ -109,8 +109,8 @@ Build & deploy
                      Ingest trigger bindings (project entities; --project-id required).
                      reset-backfill clears one paused MongoDB backfill checkpoint
                      [--rebaseline-config-hash] [--instance-id]. CDC and lookup stay.
-  data-products list | get <id> | create … | readiness <id> | promote <id> --target …
-                     Data product CRUD and medallion promotion
+  data-products list | get <id> | create … | readiness <id> | promote <id> --target … | archive <id> [--force]
+                     Data product CRUD, medallion promotion, and archive (soft delete)
   data-products iceberg rebuild <id> --backfill-from <z/|z/…eid>
                      [--end-checkpoint <z/eid>]
                      [--dry-run] [--confirm] [--wait 30s] [--interval 5s] [--json]

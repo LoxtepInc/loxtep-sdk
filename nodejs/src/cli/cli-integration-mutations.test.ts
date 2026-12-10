@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   runDataProductsCreate,
   runDataProductsPromote,
+  runDataProductsArchive,
   runDataProductsReadiness,
 } from './commands/data-products-cmd.js';
 import { runWorkflowsCreate, runWorkflowsDeploy } from './commands/workflows-cmd.js';
@@ -70,6 +71,13 @@ describe('CLI integration mutations (mock platform API)', () => {
       const out = captureCliOutput();
       await runDataProductsReadiness(MOCK_IDS.data_product_id, opts());
       expectCliSuccess(out, 'promotable');
+      out.restore();
+    });
+
+    it('data-products archive', async () => {
+      const out = captureCliOutput();
+      await runDataProductsArchive(MOCK_IDS.data_product_id, {}, opts());
+      expectCliSuccess(out, 'Archived', MOCK_IDS.data_product_id);
       out.restore();
     });
 

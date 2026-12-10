@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `loxtep data-products archive <id> [--force]` and `client.build.data_products.archive(id, { force })` archive a catalog data product (soft delete). They send `PUT /dataproducts/{data_product_id}` with `status: archived`, the same call as the MCP `archive_data_product` operation. The row and stored data are kept. `--force` archives despite active downstream consumers (LoxtepInc/loxtep#5899).
+
 ## [0.15.9] - 2026-12-10
 
 ### Added
