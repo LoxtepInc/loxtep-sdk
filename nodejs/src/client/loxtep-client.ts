@@ -1,6 +1,23 @@
 import type { DeployTokenExchangeResponse } from '../auth/deploy-token.js';
 import { createApiTokenSession } from '../auth/api-token-session.js';
 import type { AwsCredentialIdentity } from '@smithy/types';
+
+/**
+ * Smithy marks credential fields readonly. An open writer keeps the object it
+ * was given and reads the keys when it signs, so a refresh writes the new STS
+ * values into that same object.
+ */
+type MutableAwsCredentials = {
+  accessKeyId: string;
+  secretAccessKey: string;
+  sessionToken?: string;
+  expiration?: Date;
+  accountId?: string;
+};
+
+function asMutableAwsCredentials(credentials: AwsCredentialIdentity): MutableAwsCredentials {
+  return credentials as MutableAwsCredentials;
+}
 import { ValidationError } from '../errors/validation.js';
 import type { LoxtepClientOptions } from './types.js';
 import { LoxtepHttpClient, type RateLimitInfo } from '../http/client.js';
@@ -125,7 +142,7 @@ export class LoxtepClient {
   private _pendingStreamResources?: ConfigurationResources;
   private _rsdkResolutionAttempted = false;
   /** Login STS (BusWriter) — must be passed into leo-sdk or writes use the wrong account. */
-  private _awsCredentials?: AwsCredentialIdentity;
+  private _awsCredentials?: MutableAwsCredentials;
 
   /** Session & org context (MCP: loxtep_session). */
   readonly session: ReturnType<typeof createSessionApi>;
@@ -234,7 +251,9 @@ export class LoxtepClient {
     // (fs.existsSync({})) and is unnecessary for REST-only CLI/SDK use. Keep the
     // resolved bus config and materialize on first resolve_stream_sdk() call.
     this._rsdk = prebuiltSdk;
-    this._awsCredentials = options.credentials;
+    this._awsCredentials = options.credentials
+      ? asMutableAwsCredentials(options.credentials)
+      : undefined;
     this._pendingStreamResources = prebuiltSdk
       ? undefined
       : resolveStreamsConfiguration(busPartial);
@@ -445,8 +464,9 @@ export class LoxtepClient {
       this._http.setAwsCredentials(current);
       return;
     }
-    this._awsCredentials = credentials;
-    this._http.setAwsCredentials(credentials);
+    const stored = asMutableAwsCredentials(credentials);
+    this._awsCredentials = stored;
+    this._http.setAwsCredentials(stored);
     // The runtime was built on the default chain before STS arrived.
     if (this._rsdk) this._dropStreamSdk();
   }
