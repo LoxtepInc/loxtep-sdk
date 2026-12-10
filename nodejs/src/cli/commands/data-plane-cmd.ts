@@ -207,28 +207,82 @@ function requireInstance(client: LoxtepClient, io: CliIo, json: boolean): number
   );
 }
 
-function trackedRebuildJobIds(health: Record<string, unknown>): {
-  status?: string;
-  ids: string[];
-  current?: string;
-} {
-  const rebuild =
-    health.rebuild_status && typeof health.rebuild_status === 'object'
-      ? (health.rebuild_status as Record<string, unknown>)
+type WriterLag = {
+  status: 'caught_up' | 'lag';
+  checkpoint_eid: string;
+  queue_head_eid: string | null;
+  lag_events: number | null;
+};
+
+/**
+ * Reads `data_sync.queue_lag` from the Iceberg health response (loxtep#3196:
+ * status caught_up | lag | unknown, checkpoint_eid, queue_head_eid, lag_events,
+ * reason). Returns an error body instead of guessing when the fields are absent.
+ */
+function readWriterLag(
+  health: Record<string, unknown>
+): { lag: WriterLag } | { error: Record<string, unknown> } {
+  const dataSync =
+    health.data_sync && typeof health.data_sync === 'object'
+      ? (health.data_sync as Record<string, unknown>)
       : undefined;
-  const ids = [rebuild?.job_id, rebuild?.backfill_job_id].filter(
-    (value): value is string => typeof value === 'string' && value.length > 0
-  );
+  const raw =
+    dataSync?.queue_lag && typeof dataSync.queue_lag === 'object'
+      ? (dataSync.queue_lag as Record<string, unknown>)
+      : undefined;
+  if (!raw || typeof raw.status !== 'string') {
+    return {
+      error: {
+        code: 'writer_lag_missing',
+        message:
+          'Iceberg health has no data_sync.queue_lag with a status, so writer progress cannot be checked. Not treated as caught up.',
+      },
+    };
+  }
+  if (raw.status === 'unknown') {
+    return {
+      error: {
+        code: 'writer_lag_unknown',
+        message: `Iceberg health reports writer lag as unknown (${
+          typeof raw.reason === 'string' && raw.reason ? raw.reason : 'no reason given'
+        }). Not treated as caught up.`,
+        checkpoint_eid: raw.checkpoint_eid ?? null,
+        queue_head_eid: raw.queue_head_eid ?? null,
+      },
+    };
+  }
+  if (
+    (raw.status !== 'caught_up' && raw.status !== 'lag') ||
+    typeof raw.checkpoint_eid !== 'string' ||
+    raw.checkpoint_eid.length === 0
+  ) {
+    return {
+      error: {
+        code: 'writer_lag_missing',
+        message: `Iceberg health data_sync.queue_lag is not usable (status=${String(raw.status)}, checkpoint_eid ${
+          typeof raw.checkpoint_eid === 'string' && raw.checkpoint_eid ? 'present' : 'missing'
+        }). Not treated as caught up.`,
+      },
+    };
+  }
   return {
-    status: typeof rebuild?.status === 'string' ? rebuild.status : undefined,
-    ids,
-    current: ids[0],
+    lag: {
+      status: raw.status,
+      checkpoint_eid: raw.checkpoint_eid,
+      queue_head_eid: typeof raw.queue_head_eid === 'string' ? raw.queue_head_eid : null,
+      lag_events: typeof raw.lag_events === 'number' ? raw.lag_events : null,
+    },
   };
 }
 
-export async function pollIcebergJob(input: {
+/**
+ * Waits for the Iceberg writer's LeoCron checkpoint to reach the queue head seen
+ * on the first poll. Rebuild/backfill job status and ids are labels and are
+ * never consulted. If the checkpoint does not move for `waitMs`, exits 2 with
+ * the last checkpoint.
+ */
+export async function pollIcebergWriterLag(input: {
   readHealth: () => Promise<Record<string, unknown>>;
-  jobId: string;
   waitMs: number;
   intervalMs: number;
   sleep?: (ms: number) => Promise<void>;
@@ -236,56 +290,48 @@ export async function pollIcebergJob(input: {
 }): Promise<{ exitCode: number; body: Record<string, unknown> }> {
   const sleep = input.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
   const now = input.now ?? (() => Date.now());
-  const started = now();
-  let lastStatus: string | undefined;
-  let lastHealth: Record<string, unknown> = {};
+  let target: string | null = null;
+  let lastCheckpoint: string | undefined;
+  let lastProgressAt = now();
   while (true) {
-    lastHealth = await input.readHealth();
-    const tracked = trackedRebuildJobIds(lastHealth);
-    lastStatus = tracked.status;
-    const matches = tracked.ids.includes(input.jobId);
-    if (tracked.ids.length > 0 && !matches) {
-      return {
-        exitCode: 1,
-        body: {
-          code: 'job_not_current',
-          message: 'Health is tracking a different rebuild job',
-          job_id: input.jobId,
-          current_job_id: tracked.current,
-          status: lastStatus,
-          completed: false,
-        },
-      };
+    const health = await input.readHealth();
+    const read = readWriterLag(health);
+    if ('error' in read) {
+      return { exitCode: 1, body: { ...read.error, completed: false, health } };
     }
-    if (matches && lastStatus === 'completed') {
+    const { lag } = read;
+    if (target === null) target = lag.queue_head_eid ?? lag.checkpoint_eid;
+    if (lag.checkpoint_eid !== lastCheckpoint) {
+      lastCheckpoint = lag.checkpoint_eid;
+      lastProgressAt = now();
+    }
+    if (lag.status === 'caught_up' || lag.checkpoint_eid >= target) {
       return {
         exitCode: 0,
-        body: { job_id: input.jobId, status: 'completed', completed: true, health: lastHealth },
-      };
-    }
-    if (matches && lastStatus === 'failed') {
-      return {
-        exitCode: 1,
         body: {
-          code: 'rebuild_failed',
-          message: 'Rebuild job failed',
-          job_id: input.jobId,
-          status: 'failed',
-          completed: false,
-          health: lastHealth,
+          status: 'caught_up',
+          completed: true,
+          checkpoint_eid: lag.checkpoint_eid,
+          queue_head_eid: lag.queue_head_eid,
+          target_eid: target,
+          health,
         },
       };
     }
-    if (now() - started >= input.waitMs) {
+    if (now() - lastProgressAt >= input.waitMs) {
       return {
         exitCode: 2,
         body: {
           code: 'wait_timeout',
-          message: 'Timed out waiting for the original rebuild job. It was not resubmitted or cancelled.',
-          job_id: input.jobId,
-          status: lastStatus ?? 'unknown',
+          message:
+            'Writer checkpoint did not advance before the timeout. Nothing was resubmitted or cancelled.',
+          status: 'lag',
           completed: false,
-          health: lastHealth,
+          checkpoint_eid: lag.checkpoint_eid,
+          queue_head_eid: lag.queue_head_eid,
+          target_eid: target,
+          lag_events: lag.lag_events,
+          health,
         },
       };
     }
@@ -356,23 +402,16 @@ export async function executeIceberg(
         emit(io, json, receipt);
         return 0;
       }
-      if (!jobId) {
-        emit(io, json, receipt);
-        return fail(io, json, 'job_id_missing', 'Rebuild was accepted without a job id, so --wait cannot poll');
-      }
       const waitMs = parseDurationMs(waitArg);
       if (waitMs == null) {
-        return fail(io, json, 'invalid_wait', '--wait expects a duration such as 30s', { job_id: jobId });
+        return fail(io, json, 'invalid_wait', '--wait expects a duration such as 30s');
       }
       const intervalArg = argValue(args, '--interval') ?? '5s';
       const intervalMs = parseDurationMs(intervalArg);
       if (intervalMs == null) {
-        return fail(io, json, 'invalid_interval', '--interval expects a duration such as 5s', {
-          job_id: jobId,
-        });
+        return fail(io, json, 'invalid_interval', '--interval expects a duration such as 5s');
       }
-      const polled = await pollIcebergJob({
-        jobId,
+      const polled = await pollIcebergWriterLag({
         waitMs,
         intervalMs,
         now: clock?.now,
@@ -384,18 +423,14 @@ export async function executeIceberg(
     }
 
     if (action === 'status') {
-      const health = await client.build.data_products.iceberg.health(productId);
-      const requested = argValue(args, '--job-id');
       const waitArg = argValue(args, '--wait');
       if (waitArg) {
-        if (!requested) return fail(io, json, 'job_id_required', 'status --wait requires --job-id');
         const waitMs = parseDurationMs(waitArg);
         const intervalMs = parseDurationMs(argValue(args, '--interval') ?? '5s');
         if (waitMs == null || intervalMs == null) {
           return fail(io, json, 'invalid_wait', '--wait and --interval expect durations such as 30s');
         }
-        const polled = await pollIcebergJob({
-          jobId: requested,
+        const polled = await pollIcebergWriterLag({
           waitMs,
           intervalMs,
           now: clock?.now,
@@ -405,27 +440,14 @@ export async function executeIceberg(
         emit(io, json, polled.body);
         return polled.exitCode;
       }
-      const tracked = trackedRebuildJobIds(health);
+      const health = await client.build.data_products.iceberg.health(productId);
       const rebuild =
         health.rebuild_status && typeof health.rebuild_status === 'object'
           ? (health.rebuild_status as Record<string, unknown>)
           : undefined;
-      if (requested && tracked.ids.length > 0 && !tracked.ids.includes(requested)) {
-        emit(io, json, {
-          code: 'job_not_current',
-          job_id: requested,
-          current_job_id: tracked.current,
-          status: tracked.status,
-          health,
-          completed: false,
-        });
-        return 1;
-      }
-      const sameJob = !requested || tracked.ids.includes(requested);
       emit(io, json, {
-        job_id: requested ?? rebuild?.job_id ?? tracked.current,
+        job_id: rebuild?.job_id,
         status: rebuild?.status,
-        completed: sameJob && rebuild?.status === 'completed',
         health,
       });
       return 0;
