@@ -7,6 +7,7 @@ queues, metrics.
 """
 
 from .auth import LoginMfaRequiredError, browser_login, login, refresh
+from .api_token import ApiTokenSession, exchange_api_token
 from .client import AsyncLoxtepClient, LoxtepClient
 from .targets import AsyncTargetsApi, TargetsApi
 from .triggers import AsyncTriggersApi, TriggersApi
@@ -45,6 +46,8 @@ __all__ = [
     "login",
     "refresh",
     "browser_login",
+    "exchange_api_token",
+    "ApiTokenSession",
     "LoxtepError",
     "AuthenticationError",
     "AuthorizationError",

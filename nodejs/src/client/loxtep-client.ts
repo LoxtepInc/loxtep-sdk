@@ -1,4 +1,5 @@
 import type { DeployTokenExchangeResponse } from '../auth/deploy-token.js';
+import { createApiTokenSession } from '../auth/api-token-session.js';
 import type { AwsCredentialIdentity } from '@smithy/types';
 import { ValidationError } from '../errors/validation.js';
 import type { LoxtepClientOptions } from './types.js';
@@ -193,8 +194,22 @@ export class LoxtepClient {
     this.instance_id = options.instance_id;
 
     const auth = options.auth;
+    const apiTokenSession =
+      !options.get_token && auth.type === 'api_token'
+        ? createApiTokenSession({
+            apiUrl: this.api_url,
+            apiToken: auth.token,
+            instanceId: options.instance_id,
+            fetchFn: options.fetch_fn,
+            onCredentials: credentials => {
+              this.set_aws_credentials(credentials);
+            },
+          })
+        : null;
     const getToken =
-      options.get_token ?? (auth.type === 'jwt' ? async () => auth.token : async () => null);
+      options.get_token ??
+      apiTokenSession?.get_token ??
+      (auth.type === 'jwt' ? async () => auth.token : async () => null);
     this._http = new LoxtepHttpClient({
       base_url: this.api_url.replace(/\/$/, ''),
       use_platform_path_resolution: !useLegacy,
@@ -202,7 +217,7 @@ export class LoxtepClient {
       region: options.region,
       fetch_fn: options.fetch_fn,
       credentials: options.credentials,
-      refresh_auth: options.refresh_auth,
+      refresh_auth: options.refresh_auth ?? apiTokenSession?.refresh_auth,
       default_headers: {
         ...(options.client_surface
           ? { 'x-loxtep-client': options.client_surface }
@@ -407,11 +422,36 @@ export class LoxtepClient {
     return this._dataProductsApi.get_reader(name_or_id, options);
   }
 
-  /** Update SigV4 credentials used by the HTTP layer (e.g. CLI after refresh returns STS). */
+  /**
+   * Update SigV4 and bus credentials (CLI refresh, or an API-token re-exchange).
+   * An open writer holds the same credentials object the AWS clients sign with,
+   * so a later session copies new keys into that object instead of replacing it.
+   */
   set_aws_credentials(credentials: AwsCredentialIdentity | null): void {
+    if (!credentials) {
+      this._http.setAwsCredentials(null);
+      this._awsCredentials = undefined;
+      this._dropStreamSdk();
+      return;
+    }
+    const current = this._awsCredentials;
+    if (current) {
+      current.accessKeyId = credentials.accessKeyId;
+      current.secretAccessKey = credentials.secretAccessKey;
+      if (credentials.sessionToken) current.sessionToken = credentials.sessionToken;
+      else delete current.sessionToken;
+      if (credentials.expiration) current.expiration = credentials.expiration;
+      else delete current.expiration;
+      this._http.setAwsCredentials(current);
+      return;
+    }
+    this._awsCredentials = credentials;
     this._http.setAwsCredentials(credentials);
-    this._awsCredentials = credentials ?? undefined;
-    // Force stream SDK rebuild so BusWriter STS lands on Kinesis/DDB clients.
+    // The runtime was built on the default chain before STS arrived.
+    if (this._rsdk) this._dropStreamSdk();
+  }
+
+  private _dropStreamSdk(): void {
     if (!this._pendingStreamResources && this._rsdk) {
       const cfg = this._rsdk.configuration?.resources;
       if (cfg) {

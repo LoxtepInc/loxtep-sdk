@@ -64,6 +64,45 @@ from .triggers import AsyncTriggersApi, TriggersApi
 from .workspace import WorkspaceFacade
 from .workspace_config import require_auto_config, resolve_auto_config, streams_with_region
 from .workflows import AsyncWorkflowsApi, WorkflowsApi
+from .api_token import ApiTokenSession
+
+
+def _aws_credential_dict(credentials: Optional[Mapping[str, str]]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not credentials:
+        return out
+    for key in ("access_key_id", "secret_access_key", "session_token"):
+        value = credentials.get(key)
+        if isinstance(value, str) and value:
+            out[key] = value
+    return out
+
+
+def _bind_api_token(
+    api_url: str,
+    auth: Optional[dict[str, Any]],
+    instance_id: Optional[str],
+    aws_credentials: dict[str, str],
+    http_box: dict[str, Any],
+) -> Optional[ApiTokenSession]:
+    if not isinstance(auth, dict) or auth.get("type") != "api_token":
+        return None
+    secret = auth.get("token")
+    if not isinstance(secret, str) or not secret:
+        return None
+
+    def on_credentials(_creds: Mapping[str, str]) -> None:
+        http = http_box.get("http")
+        if http is not None:
+            http.replace_credentials(aws_credentials)
+
+    return ApiTokenSession(
+        api_url,
+        secret,
+        instance_id=instance_id,
+        credentials=aws_credentials,
+        on_credentials=on_credentials,
+    )
 
 
 def _default_get_token() -> Optional[str]:
@@ -142,15 +181,26 @@ class LoxtepClient:
         self.project_id = project_id
         self.instance_id = instance_id
         self.region = region
-        token = self.auth.get("token") if isinstance(self.auth, dict) else None
-        self._get_token = get_token or (lambda: token if isinstance(token, str) else None)
+        self._aws_credentials = _aws_credential_dict(credentials)
+        http_box: dict[str, Any] = {}
+        session = (
+            None
+            if get_token is not None
+            else _bind_api_token(self.api_url, self.auth, instance_id, self._aws_credentials, http_box)
+        )
+        if session is not None:
+            self._get_token = session.get_token
+        else:
+            token = self.auth.get("token") if isinstance(self.auth, dict) else None
+            self._get_token = get_token or (lambda: token if isinstance(token, str) else None)
         self._http = LoxtepHttpClient(
             base_url=self.api_url,
             get_token=self._get_token,
             timeout=timeout,
-            credentials=credentials,
+            credentials=self._aws_credentials or None,
             region=region,
         )
+        http_box["http"] = self._http
         self._stream_config = resolve_stream_config(streams_with_region(streams, region) or streams)
         queues = QueuesApi(self._http)
         triggers = TriggersApi(self._http, project_id=project_id)
@@ -164,6 +214,7 @@ class LoxtepClient:
             get_queue_metadata=lambda name: queues.get_queue_metadata(name),
             get_reader_checkpoint=lambda name, bot_id: queues.get_reader_checkpoint(name, bot_id),
             stream_config=self._stream_config,
+            get_aws_credentials=lambda: self._aws_credentials,
         )
         self._data_products = data_products
 
@@ -318,15 +369,26 @@ class AsyncLoxtepClient:
         self.instance_id = instance_id
         self.region = region
         self._stream_config = resolve_stream_config(streams_with_region(streams, region) or streams)
-        token = self.auth.get("token") if isinstance(self.auth, dict) else None
-        self._get_token = get_token or (lambda: token if isinstance(token, str) else None)
+        self._aws_credentials = _aws_credential_dict(credentials)
+        http_box: dict[str, Any] = {}
+        session = (
+            None
+            if get_token is not None
+            else _bind_api_token(self.api_url, self.auth, instance_id, self._aws_credentials, http_box)
+        )
+        if session is not None:
+            self._get_token = session.get_token
+        else:
+            token = self.auth.get("token") if isinstance(self.auth, dict) else None
+            self._get_token = get_token or (lambda: token if isinstance(token, str) else None)
         self._http = AsyncLoxtepHttpClient(
             base_url=self.api_url,
             get_token=self._get_token,
             timeout=timeout,
-            credentials=credentials,
+            credentials=self._aws_credentials or None,
             region=region,
         )
+        http_box["http"] = self._http
         queues = AsyncQueuesApi(self._http)
         triggers = AsyncTriggersApi(self._http, project_id=project_id)
         workflows = AsyncWorkflowsApi(self._http, stream_config=self._stream_config, project_id=project_id)
@@ -339,6 +401,7 @@ class AsyncLoxtepClient:
             get_queue_metadata=None,
             get_reader_checkpoint=None,
             stream_config=self._stream_config,
+            get_aws_credentials=lambda: self._aws_credentials,
         )
         self._data_products = data_products
 

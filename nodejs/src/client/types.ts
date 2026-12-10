@@ -73,6 +73,7 @@ export interface LoxtepClientOptions {
  */
 export type AuthOptions =
   | { type: 'jwt'; token: string }
+  | { type: 'api_token'; token: string }
   | {
       type: 'credentials';
       email: string;

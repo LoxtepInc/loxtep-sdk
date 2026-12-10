@@ -222,6 +222,11 @@ jest.mock('./commands/whoami.js', () => ({
   runWhoami: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
 }));
 
+jest.mock('./commands/tokens-cmd.js', () => ({
+  runApiTokens: jest.fn(async () => undefined),
+  runDeployTokens: jest.fn(async () => undefined),
+}));
+
 jest.mock('./commands/workflows-cmd.js', () => ({
   runWorkflowsList: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runWorkflowsGet: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
@@ -236,6 +241,7 @@ import { createCliClient, requireCliClient } from './create-cli-client.js';
 import { runLogin } from './commands/login.js';
 import { runLogout } from './commands/logout.js';
 import { runWhoami } from './commands/whoami.js';
+import { runApiTokens, runDeployTokens } from './commands/tokens-cmd.js';
 import { runInitCommand } from './commands/init-cmd.js';
 import { runAttach } from './commands/attach-cmd.js';
 import {
@@ -656,6 +662,13 @@ describe('runCli router', () => {
     expect(runDeploymentsGetCommand).toHaveBeenCalled();
     await runCli(['activity', 'list']);
     expect(runActivityListCommand).toHaveBeenCalled();
+  });
+
+  it('api and deploy tokens', async () => {
+    await runCli(['api-tokens', 'list']);
+    expect(runApiTokens).toHaveBeenCalledWith(['list']);
+    await runCli(['deploy-tokens', 'revoke', 'tok-1']);
+    expect(runDeployTokens).toHaveBeenCalledWith(['revoke', 'tok-1']);
   });
 
   it('instances and projects', async () => {

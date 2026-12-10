@@ -19,6 +19,13 @@ from .iceberg import AsyncIcebergApi, IcebergApi
 from .models import DataProductKind, UsageMap, UsageMapEdge, UsageMapNode
 from .rstreams.writer import EventWriterTransportMode
 
+def _credentials_from_getter(getter: Optional[Any]) -> Optional[Mapping[str, str]]:
+    if getter is None:
+        return None
+    creds = getter()
+    return creds if isinstance(creds, Mapping) else None
+
+
 _UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
@@ -223,15 +230,20 @@ class DataProductsApi:
         get_queue_metadata: Optional[Any] = None,
         get_reader_checkpoint: Optional[Any] = None,
         stream_config: Optional[Any] = None,
+        get_aws_credentials: Optional[Any] = None,
     ) -> None:
         self._http = http
         self._get_queue_metadata = get_queue_metadata
         self._get_reader_checkpoint = get_reader_checkpoint
         self._stream_config = stream_config
+        self._get_aws_credentials = get_aws_credentials
         self._resolve_cache: dict[str, str] = {}
         self.semantic_inference = SemanticInferenceApi(http)
         self.consumption_suggestions = ConsumptionSuggestionsApi(http)
         self.iceberg = IcebergApi(http)
+
+    def _bus_credentials(self) -> Optional[Mapping[str, str]]:
+        return _credentials_from_getter(self._get_aws_credentials)
 
     def _resolve_queue_name(self, dp_id: str) -> Optional[str]:
         asset = self.get(dp_id)
@@ -444,6 +456,7 @@ class DataProductsApi:
                 bot_id or f"sdk-writer-{id_or_name}",
                 queue,
                 transport_mode=transport_mode,
+                aws_credentials=self._bus_credentials(),
             )
         raise ValueError(
             f"Stream bus configuration missing for data product '{id_or_name}'. "
@@ -483,6 +496,7 @@ class DataProductsApi:
                     queue,
                     start=start,
                     batch_size=batch_size,
+                    aws_credentials=self._bus_credentials(),
                 )
             )
         return self.stream(dp_id, start=start, batch_size=batch_size)
@@ -537,15 +551,20 @@ class AsyncDataProductsApi:
         get_queue_metadata: Optional[Any] = None,
         get_reader_checkpoint: Optional[Any] = None,
         stream_config: Optional[Any] = None,
+        get_aws_credentials: Optional[Any] = None,
     ) -> None:
         self._http = http
         self._get_queue_metadata = get_queue_metadata
         self._get_reader_checkpoint = get_reader_checkpoint
         self._stream_config = stream_config
+        self._get_aws_credentials = get_aws_credentials
         self._resolve_cache: dict[str, str] = {}
         self.semantic_inference = AsyncSemanticInferenceApi(http)
         self.consumption_suggestions = AsyncConsumptionSuggestionsApi(http)
         self.iceberg = AsyncIcebergApi(http)
+
+    def _bus_credentials(self) -> Optional[Mapping[str, str]]:
+        return _credentials_from_getter(self._get_aws_credentials)
 
     async def _resolve_queue_name(self, dp_id: str) -> Optional[str]:
         asset = await self.get(dp_id)
@@ -755,6 +774,7 @@ class AsyncDataProductsApi:
                 bot_id or f"sdk-writer-{id_or_name}",
                 queue,
                 transport_mode=transport_mode,
+                aws_credentials=self._bus_credentials(),
             )
         raise ValueError(
             f"Stream bus configuration missing for data product '{id_or_name}'. "
@@ -785,7 +805,12 @@ class AsyncDataProductsApi:
                     "or deploy the workflow so deployment_bindings.queue_name is populated."
                 )
             return AsyncLoxtepStreamReader(
-                cfg, bot_id or f"sdk-reader-{id_or_name}", queue, start=start, batch_size=batch_size
+                cfg,
+                bot_id or f"sdk-reader-{id_or_name}",
+                queue,
+                start=start,
+                batch_size=batch_size,
+                aws_credentials=self._bus_credentials(),
             )
         return self.stream(dp_id, start=start, batch_size=batch_size)
 

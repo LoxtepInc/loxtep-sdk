@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `auth={"type": "api_token", "token": ...}` on `LoxtepClient` and `AsyncLoxtepClient`. `exchange_api_token` trades an `lxat_` secret for a short JWT and bus STS. The session re-exchanges within 60 seconds of expiry, and stream readers and writers rebuild boto clients when that session token changes.
+
 ## [0.12.3] — 2026-12-08
 
 ### Added

@@ -58,5 +58,9 @@ describe('CLI help', () => {
 
   it('uses pnpm in examples', () => {
     expect(CLI_HELP).toContain('pnpm exec loxtep login');
+    expect(CLI_HELP).toContain('api-tokens create --name <name> --role <name|id>');
+    expect(CLI_HELP).toContain('api-tokens list | revoke <api_token_id>');
+    expect(CLI_HELP).toContain('deploy-tokens create --name <name>');
+    expect(CLI_HELP).toContain('deploy-tokens list | revoke <deploy_token_id>');
   });
 });

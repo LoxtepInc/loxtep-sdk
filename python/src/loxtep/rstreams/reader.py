@@ -20,8 +20,9 @@ import asyncio
 import datetime
 import gzip
 import json
-from typing import Any, AsyncIterator, Iterator, Optional
+from typing import Any, AsyncIterator, Iterator, Mapping, Optional
 
+from .aws_credentials import boto_client_kwargs, session_token
 from .config import StreamConfig
 from .writer import StreamBusUnavailableError
 
@@ -75,6 +76,7 @@ class LoxtepStreamReader:
         auto_checkpoint: bool = False,
         dynamodb_resource: Any = None,
         s3_client: Any = None,
+        aws_credentials: Optional[Mapping[str, str]] = None,
     ) -> None:
         if not config.is_readable:
             raise StreamBusUnavailableError(
@@ -87,8 +89,13 @@ class LoxtepStreamReader:
         self._batch_size = batch_size
         self._limit = limit
         self._auto_checkpoint = auto_checkpoint
+        self._aws_credentials = aws_credentials
+        self._pinned_ddb = dynamodb_resource is not None
+        self._pinned_s3 = s3_client is not None
+        self._built_token = session_token(aws_credentials)
         self._ddb = dynamodb_resource if dynamodb_resource is not None else self._make_ddb()
         self._s3 = s3_client  # lazily created only if an S3-backed item is hit
+        self._s3_token = self._built_token if s3_client is not None else None
         #: eid of the last event yielded (advances as you iterate).
         self.last_eid: Optional[str] = None
         self._records_since_checkpoint = 0
@@ -101,23 +108,40 @@ class LoxtepStreamReader:
             raise StreamBusUnavailableError(
                 "boto3 is required for stream-bus reads. Install with: pip install loxtep[streams]"
             ) from exc
-        return boto3.resource("dynamodb", region_name=self._config.region)
+        return boto3.resource(
+            "dynamodb", **boto_client_kwargs(self._config.region, self._aws_credentials)
+        )
+
+    def _bus(self) -> Any:
+        """DynamoDB resource, rebuilt when the API-token session rotates STS."""
+        if self._pinned_ddb:
+            return self._ddb
+        token = session_token(self._aws_credentials)
+        if self._ddb is None or token != self._built_token:
+            self._ddb = self._make_ddb()
+            self._built_token = token
+            if not self._pinned_s3:
+                self._s3 = None
+                self._s3_token = None
+        return self._ddb
 
     def _make_s3(self) -> Any:
-        if self._s3 is not None:
+        token = session_token(self._aws_credentials)
+        if self._s3 is not None and (self._pinned_s3 or token == self._s3_token):
             return self._s3
         try:
             import boto3  # noqa: PLC0415
         except ImportError as exc:  # pragma: no cover - env dependent
             raise StreamBusUnavailableError("boto3 is required for S3-backed reads.") from exc
-        self._s3 = boto3.client("s3", region_name=self._config.region)
+        self._s3 = boto3.client("s3", **boto_client_kwargs(self._config.region, self._aws_credentials))
+        self._s3_token = token
         return self._s3
 
     # --- bootstrap ---
     def _bootstrap(self) -> tuple[str, str]:
         """Return (start_cursor, max_eid). Reads LeoEvent + LeoCron."""
-        event_tbl = self._ddb.Table(self._config.event_table)
-        cron_tbl = self._ddb.Table(self._config.cron_table)
+        event_tbl = self._bus().Table(self._config.event_table)
+        cron_tbl = self._bus().Table(self._config.cron_table)
         leo_event = (event_tbl.get_item(Key={"event": self._queue}).get("Item")) or {}
         leo_cron = (cron_tbl.get_item(Key={"id": self._bot_id}).get("Item")) or {}
 
@@ -145,7 +169,7 @@ class LoxtepStreamReader:
         if not eid:
             return
         bot = self._checkpoint_bot()
-        cron_tbl = self._ddb.Table(self._config.cron_table)
+        cron_tbl = self._bus().Table(self._config.cron_table)
         item = (cron_tbl.get_item(Key={"id": bot}).get("Item")) or {}
         checkpoints = dict(item.get("checkpoints") or {})
         read = dict(checkpoints.get("read") or {})
@@ -183,7 +207,7 @@ class LoxtepStreamReader:
     # --- iteration ---
     def __iter__(self) -> Iterator[dict[str, Any]]:
         start, max_eid = self._bootstrap()
-        stream_tbl = self._ddb.Table(self._config.stream_table)
+        stream_tbl = self._bus().Table(self._config.stream_table)
         count = 0
         while max_eid > start and (self._limit is None or count < self._limit):
             last_evaluated: Optional[dict[str, Any]] = None
