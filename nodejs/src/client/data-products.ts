@@ -259,6 +259,15 @@ export function createDataProductsApi(
     data_product_id: string,
     target_tier: "silver" | "gold",
   ) => Promise<DataProductPromotionResult>;
+  /**
+   * Archive a catalog data product (soft delete): PUT /dataproducts/{id} with
+   * status archived. The row and stored data are kept; restore by setting status active.
+   * `force` archives even when active downstream consumers depend on it.
+   */
+  archive: (
+    data_product_id: string,
+    options?: { force?: boolean },
+  ) => Promise<DataProduct>;
   semantic_inference: {
     request: (id: string) => Promise<unknown>;
     get: (id: string) => Promise<unknown>;
@@ -1214,6 +1223,18 @@ export function createDataProductsApi(
       }>(`/graph/promotions/${encodeURIComponent(data_product_id)}/promote`, {
         target_tier,
       });
+      return res.data;
+    },
+
+    async archive(
+      data_product_id: string,
+      options?: { force?: boolean },
+    ): Promise<DataProduct> {
+      if (!data_product_id) throw new Error("data_product_id is required");
+      const res = await http.put<{ success: true; data: DataProduct }>(
+        `/dataproducts/${encodeURIComponent(data_product_id)}`,
+        { status: "archived", ...(options?.force ? { force: true } : {}) },
+      );
       return res.data;
     },
 

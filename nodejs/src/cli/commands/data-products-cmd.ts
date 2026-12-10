@@ -92,6 +92,21 @@ export async function runDataProductsReadiness(
   }
 }
 
+export async function runDataProductsArchive(
+  dataProductId: string,
+  flags: { force?: boolean } = {},
+  options: DataProductsCmdOptions = {}
+): Promise<void> {
+  const { client } = await requireCliClient(options);
+  try {
+    await client.build.data_products.archive(dataProductId, { force: flags.force });
+    console.log(`✅ Archived ${dataProductId} (restore by setting its status to active)`);
+  } catch (err) {
+    console.error((err as Error).message);
+    process.exitCode = 1;
+  }
+}
+
 export async function runDataProductsPromote(
   dataProductId: string,
   targetTier: 'silver' | 'gold',

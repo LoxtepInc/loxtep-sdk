@@ -34,6 +34,7 @@ import {
   runDataProductsCreate,
   runDataProductsReadiness,
   runDataProductsPromote,
+  runDataProductsArchive,
 } from "./commands/data-products-cmd.js";
 import { parseDataProductQueryArgs } from "./commands/data-products-query-args.js";
 import {
@@ -594,6 +595,8 @@ export async function runCli(argv: string[]): Promise<void> {
         } else {
           await runDataProductsPromote(args[2], target);
         }
+        } else if (sub === "archive" && args[2]) {
+          await runDataProductsArchive(args[2], { force: args.includes("--force") });
         } else if (sub === "iceberg") {
         await runDataPlaneIceberg(args.slice(2));
         } else if (sub === "export" && args[2]) {
@@ -602,7 +605,7 @@ export async function runCli(argv: string[]): Promise<void> {
           await runPrimaryEntity(args[2], { json: args.includes("--json") });
       } else {
         console.error(
-            'Usage: loxtep data-products list | get <id> | create --name ... --domain-id ... | query <id> "SQL" [--receipt] | tables <id> | iceberg ... | export <id> --start <eid> | primary-entity <id>',
+            'Usage: loxtep data-products list | get <id> | create --name ... --domain-id ... | query <id> "SQL" [--receipt] | tables <id> | iceberg ... | export <id> --start <eid> | primary-entity <id> | archive <id> [--force]',
         );
         process.exitCode = 1;
       }

@@ -89,6 +89,7 @@ jest.mock('./commands/data-products-cmd.js', () => ({
   runDataProductsTables: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runDataProductsCreate: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runDataProductsReadiness: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
+  runDataProductsArchive: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runDataProductsPromote: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
 }));
 
@@ -271,6 +272,7 @@ import {
   runDataProductsCreate,
   runDataProductsReadiness,
   runDataProductsPromote,
+  runDataProductsArchive,
 } from './commands/data-products-cmd.js';
 import {
   runWorkflowsList,
@@ -495,6 +497,8 @@ describe('runCli router', () => {
     expect(runDataProductsReadiness).toHaveBeenCalled();
     await runCli(['data-products', 'promote', 'dp-1', '--target', 'gold']);
     expect(runDataProductsPromote).toHaveBeenCalled();
+    await runCli(['data-products', 'archive', 'dp-1', '--force']);
+    expect(runDataProductsArchive).toHaveBeenCalledWith('dp-1', { force: true });
     await runCli(['workflows', 'list']);
     expect(runWorkflowsList).toHaveBeenCalled();
     await runCli(['workflows', 'get', 'wf-1']);

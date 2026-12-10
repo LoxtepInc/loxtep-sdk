@@ -296,6 +296,16 @@ export function createDefaultPlatformRoutes(): RouteHandler {
       );
     }
 
+    if (method === 'PUT') {
+      const archive = routeMatch(pathname, /\/dataproducts\/([^/?]+)$/);
+      if (archive && archive[1] !== 'datacontracts') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        return jsonResponse(
+          successEnvelope({ data_product_id: archive[1], status: body.status ?? 'active' })
+        );
+      }
+    }
+
     if (method === 'GET' && pathname.startsWith('/dataproducts/datacontracts')) {
       const detail = routeMatch(pathname, /\/dataproducts\/datacontracts\/([^/?]+)$/);
       if (detail) {
