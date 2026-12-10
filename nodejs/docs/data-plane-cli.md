@@ -49,14 +49,27 @@ after the data-products service that contains it is deployed.
 
 Exit 0 means the dry run was accepted, or a real rebuild was accepted with
 `completed: false`. Exit 1 is validation, request failure, `already_running`, or
-`endpoint_missing`. `--wait` polls Iceberg health
+`endpoint_missing`.
+
+`--wait` (on `rebuild` and on `status`) polls Iceberg health
 (`client.build.data_products.iceberg.health`; MCP `loxtep_observe` →
-`get_iceberg_health`) for the same
-`job_id` (or `backfill_job_id` on that overlay). Exit 0 from `--wait` means that
-job reached `completed`. Exit 2 is a timeout: the JSON still has `job_id` and
-the last status, and the command does not resubmit and does not cancel.
-A different current job is `job_not_current` (exit 1). A completed status with
-no matching job id is not treated as success.
+`get_iceberg_health`) and reads the writer's LeoCron checkpoint from
+`data_sync.queue_lag` (`status` `caught_up` | `lag` | `unknown`, `checkpoint_eid`,
+`queue_head_eid`, `lag_events`, `reason`). Rebuild and backfill status and job
+ids are labels. `--wait` never reads or compares them.
+
+- Exit 0: the checkpoint reached the queue head seen on the first poll (or health
+  says `caught_up`). The JSON has `completed: true`, `checkpoint_eid`, and
+  `target_eid`.
+- Exit 2: the checkpoint did not advance for the `--wait` duration. The JSON has
+  `code: wait_timeout`, the last `checkpoint_eid`, `queue_head_eid`, and
+  `lag_events`. The command does not resubmit and does not cancel.
+- Exit 1 with `writer_lag_missing`: health has no usable `data_sync.queue_lag`
+  (an older data-products service). Exit 1 with `writer_lag_unknown`: health
+  reports the lag as `unknown`; the message carries its `reason`. Neither is
+  treated as caught up.
+
+`status --wait` does not take `--job-id`.
 
 ```bash
 loxtep data-products iceberg rebuild b1b6b3ab-43d8-580a-a1ec-9e2113e19016 \
@@ -64,7 +77,7 @@ loxtep data-products iceberg rebuild b1b6b3ab-43d8-580a-a1ec-9e2113e19016 \
   --dry-run --json
 
 loxtep data-products iceberg status b1b6b3ab-43d8-580a-a1ec-9e2113e19016 \
-  --job-id <accepted-job-id> --wait 30s --json
+  --wait 30s --json
 
 loxtep data-products iceberg cancel b1b6b3ab-43d8-580a-a1ec-9e2113e19016 --json
 ```

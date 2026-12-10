@@ -6,7 +6,6 @@ import {
   executePrimaryEntity,
   executeQualityRules,
   executeDeliverySuggestions,
-  pollIcebergJob,
   validateRebuildArgs,
   type CliIo,
 } from './data-plane-cmd.js';
@@ -276,71 +275,105 @@ describe('executeIceberg', () => {
     expect(errors[1]).not.toMatch(/cancelled/);
   });
 
-  it('waits on the accepted job and times out without another rebuild or a cancel', async () => {
-    const rebuild = jest.fn(async () => ({ job_id: 'job-1', status: 'queued', queue_name: 'q' }));
-    const health = jest.fn(async () => ({
-      rebuild_status: { job_id: 'job-1', status: 'backfilling' },
-    }));
-    const cancel = jest.fn();
-    const { io, logs } = capture();
-    const code = await executeIceberg(
-      client({ rebuild, health, cancel }),
-      ['rebuild', 'dp-1', '--backfill-from', 'z/1', '--confirm', '--wait', '0s', '--json'],
-      io,
-      { now: () => 0, sleep: async () => undefined }
-    );
-    expect(code).toBe(2);
-    expect(rebuild).toHaveBeenCalledTimes(1);
-    expect(cancel).not.toHaveBeenCalled();
-    expect(health).toHaveBeenCalledTimes(1);
-    expect(parse(logs)).toMatchObject({
-      code: 'wait_timeout',
-      job_id: 'job-1',
-      status: 'backfilling',
-      completed: false,
-    });
+  const lagHealth = (queue_lag: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+    data_sync: { queue_lag },
+    ...extra,
   });
 
-  it('returns job_not_current when health tracks another job', async () => {
+  it('rebuild --wait exits 0 once the writer checkpoint caught up, whatever the job label says', async () => {
     const rebuild = jest.fn(async () => ({ job_id: 'job-1', status: 'queued' }));
-    const health = jest.fn(async () => ({
-      rebuild_status: { job_id: 'job-other', backfill_job_id: 'job-other', status: 'completed' },
-    }));
-    const { io } = capture();
+    const health = jest.fn(async () =>
+      lagHealth(
+        { status: 'caught_up', checkpoint_eid: 'z/9', queue_head_eid: 'z/9', lag_events: 0, reason: '' },
+        { rebuild_status: { job_id: 'job-other', status: 'backfilling' } }
+      )
+    );
+    const { io, logs } = capture();
     const code = await executeIceberg(
       client({ rebuild, health }),
       ['rebuild', 'dp-1', '--backfill-from', 'z/1', '--confirm', '--wait', '30s', '--json'],
       io,
       { now: () => 0, sleep: async () => undefined }
     );
-    expect(code).toBe(1);
-    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(code).toBe(0);
+    expect(parse(logs)).toMatchObject({ completed: true, status: 'caught_up', checkpoint_eid: 'z/9' });
+    expect(JSON.stringify(parse(logs))).not.toContain('job_not_current');
   });
 
-  it('completes only when the accepted id is on the health job', async () => {
-    const result = await pollIcebergJob({
-      jobId: 'job-1',
-      waitMs: 0,
-      intervalMs: 1,
-      now: () => 0,
-      sleep: async () => undefined,
-      readHealth: async () => ({
-        rebuild_status: { job_id: 'catalog-job', backfill_job_id: 'job-1', status: 'completed' },
-      }),
+  it('status --wait needs no job id and exits 0 when the checkpoint reaches the head seen at start', async () => {
+    let t = 0;
+    const reads = [
+      { status: 'lag', checkpoint_eid: 'z/1', queue_head_eid: 'z/5', lag_events: null, reason: 'lag_event_count_unavailable' },
+      // queue moved on to z/8, writer passed the start-of-wait head z/5
+      { status: 'lag', checkpoint_eid: 'z/6', queue_head_eid: 'z/8', lag_events: null, reason: 'lag_event_count_unavailable' },
+    ];
+    const health = jest.fn(async () => lagHealth(reads.shift() as Record<string, unknown>));
+    const { io, logs } = capture();
+    const code = await executeIceberg(client({ health }), ['status', 'dp-1', '--wait', '30s', '--json'], io, {
+      now: () => t,
+      sleep: async () => {
+        t += 1000;
+      },
     });
-    expect(result.exitCode).toBe(0);
-    expect(result.body.completed).toBe(true);
+    expect(code).toBe(0);
+    expect(health).toHaveBeenCalledTimes(2);
+    expect(parse(logs)).toMatchObject({ completed: true, checkpoint_eid: 'z/6', target_eid: 'z/5' });
+  });
 
-    const unlabeled = await pollIcebergJob({
-      jobId: 'job-1',
-      waitMs: 0,
-      intervalMs: 1,
+  it('times out non-zero with the last checkpoint when the writer is not moving', async () => {
+    let t = 0;
+    const health = jest.fn(async () =>
+      lagHealth({ status: 'lag', checkpoint_eid: 'z/1', queue_head_eid: 'z/5', lag_events: null, reason: 'lag_event_count_unavailable' })
+    );
+    const rebuild = jest.fn(async () => ({ job_id: 'job-1', status: 'queued' }));
+    const cancel = jest.fn();
+    const { io, logs } = capture();
+    const code = await executeIceberg(
+      client({ rebuild, health, cancel }),
+      ['rebuild', 'dp-1', '--backfill-from', 'z/1', '--confirm', '--wait', '10s', '--interval', '5s', '--json'],
+      io,
+      {
+        now: () => t,
+        sleep: async ms => {
+          t += ms;
+        },
+      }
+    );
+    expect(code).toBe(2);
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(health).toHaveBeenCalledTimes(3);
+    expect(parse(logs)).toMatchObject({
+      code: 'wait_timeout',
+      checkpoint_eid: 'z/1',
+      queue_head_eid: 'z/5',
+      completed: false,
+    });
+  });
+
+  it('errors explicitly, and does not pass, when health has no lag fields', async () => {
+    const health = jest.fn(async () => ({ rebuild_status: { status: 'completed', job_id: 'job-1' } }));
+    const { io, logs } = capture();
+    const code = await executeIceberg(client({ health }), ['status', 'dp-1', '--wait', '30s', '--json'], io, {
       now: () => 0,
       sleep: async () => undefined,
-      readHealth: async () => ({ rebuild_status: { status: 'completed' } }),
     });
-    expect(unlabeled.exitCode).toBe(2);
-    expect(unlabeled.body.completed).toBe(false);
+    expect(code).toBe(1);
+    expect(parse(logs)).toMatchObject({ code: 'writer_lag_missing', completed: false });
+  });
+
+  it('errors explicitly when the writer lag is unknown', async () => {
+    const health = jest.fn(async () =>
+      lagHealth({ status: 'unknown', reason: 'writer_checkpoint_or_queue_head_missing', checkpoint_eid: null, queue_head_eid: null })
+    );
+    const { io, logs } = capture();
+    const code = await executeIceberg(client({ health }), ['status', 'dp-1', '--wait', '30s', '--json'], io, {
+      now: () => 0,
+      sleep: async () => undefined,
+    });
+    expect(code).toBe(1);
+    expect(parse(logs)).toMatchObject({ code: 'writer_lag_unknown', completed: false });
+    expect(String(parse(logs).message)).toContain('writer_checkpoint_or_queue_head_missing');
   });
 
   it('keeps event_type in the catalog when physical metadata omits it', async () => {

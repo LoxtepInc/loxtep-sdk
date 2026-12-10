@@ -116,7 +116,7 @@ Build & deploy
                      [--dry-run] [--confirm] [--wait 30s] [--interval 5s] [--json]
                      Dry run is read-only. A queued job is not completion.
                      Timeout keeps the job id and does not resubmit or cancel.
-  data-products iceberg status <id> [--job-id <uuid>] [--wait 30s] [--json]
+  data-products iceberg status <id> [--wait 30s] [--interval 5s] [--json]
   data-products iceberg cancel <id> [--json]
                      Cancel reports endpoint_missing when the instance route is absent.
   data-products iceberg enable <id> --config <json> | --file <path>
