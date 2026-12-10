@@ -1,10 +1,14 @@
 # Changelog
 
-## [Unreleased]
+## [0.15.10] - 2026-12-10
 
 ### Added
 
 - `loxtep data-products archive <id> [--force]` and `client.build.data_products.archive(id, { force })` archive a catalog data product (soft delete). They send `PUT /dataproducts/{data_product_id}` with `status: archived`, the same call as the MCP `archive_data_product` operation. The row and stored data are kept. `--force` archives despite active downstream consumers (LoxtepInc/loxtep#5899).
+
+### Changed
+
+- `loxtep data-products iceberg rebuild|status --wait` now polls the writer checkpoint from `data_sync.queue_lag` in Iceberg health until it reaches the queue head seen when the wait started (exit 0). If the checkpoint does not move for the `--wait` duration it exits 2 with the last checkpoint. Health without usable lag fields exits 1 (`writer_lag_missing` / `writer_lag_unknown`). Job ids and rebuild status are no longer compared; `job_not_current` and `status --job-id` are removed (LoxtepInc/loxtep#2976, #68).
 
 ## [0.15.9] - 2026-12-10
 
@@ -12,10 +16,6 @@
 
 - Long-lived API tokens. `auth: { type: 'api_token', token }` exchanges an `lxat_` secret for a 15-minute JWT and bus STS, then re-exchanges within 60 seconds of expiry and copies the new STS keys into the credentials object an open writer already holds. The CLI uses `LOXTEP_API_TOKEN` after `LOXTEP_DEPLOY_TOKEN` and before `LOXTEP_AUTH_TOKEN` or `credentials.json`.
 - `loxtep api-tokens` and `loxtep deploy-tokens` create, list, and revoke tokens. Create prints the secret once and does not write it to `credentials.json`.
-
-### Changed
-
-- `loxtep data-products iceberg rebuild|status --wait` now polls the writer checkpoint from `data_sync.queue_lag` in Iceberg health until it reaches the queue head seen when the wait started (exit 0). If the checkpoint does not move for the `--wait` duration it exits 2 with the last checkpoint. Health without usable lag fields exits 1 (`writer_lag_missing` / `writer_lag_unknown`). Job ids and rebuild status are no longer compared; `job_not_current` and `status --job-id` are removed (LoxtepInc/loxtep#2976, #68).
 
 ### Fixed
 
