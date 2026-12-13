@@ -188,7 +188,7 @@
             "flush_ms": {
               "type": "integer",
               "minimum": 1,
-              "description": "Durable-mode flush interval in milliseconds. Advanced tuning; leave unset for the platform default."
+              "description": "Durable-mode flush interval in milliseconds. Advanced tuning; leave unset to flush once at the end of each run."
             },
             "sections_per_file": {
               "type": "integer",
