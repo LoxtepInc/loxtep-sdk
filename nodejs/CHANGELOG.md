@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.15.11] - 2026-12-13
+
+### Added
+
+- Transformation `runtime_settings.event_writer` accepts `flush_ms`, `chunk_bytes`, and `sections_per_file`. Leave them unset to flush once at the end of each run (LoxtepInc/loxtep#5930).
+
+### Changed
+
+- Connection polling `batch_size` must be an integer from 1 to 10000. Entity schemas are pinned to LoxtepInc/loxtep `1c814673b`.
+
 ## [0.15.10] - 2026-12-10
 
 ### Added
