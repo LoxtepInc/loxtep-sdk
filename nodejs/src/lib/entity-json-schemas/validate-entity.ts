@@ -125,6 +125,25 @@ export function getValidator(entityType: EntityType): ValidateFunction {
   return validator;
 }
 
+/**
+ * A project principal names the consuming project on consuming_project_id.
+ * project_id remains the project that contains the declaration. The two ids
+ * must differ. JSON Schema cannot compare the properties, so lint checks here.
+ */
+function projectGrantPrincipalError(entity: unknown): string | null {
+  if (!entity || typeof entity !== "object" || Array.isArray(entity)) return null;
+  const row = entity as Record<string, unknown>;
+  if (row.party_subject_type !== "project") return null;
+  if (
+    typeof row.project_id === "string" &&
+    typeof row.consuming_project_id === "string" &&
+    row.project_id === row.consuming_project_id
+  ) {
+    return "consuming_project_id must differ from the containing project_id";
+  }
+  return null;
+}
+
 function mapAjvErrors(
   errors: AjvErrorObject[] | null | undefined,
 ): EntityValidationError[] {
@@ -147,6 +166,23 @@ export function validateEntity(
   const valid = validator(entity);
   if (!valid) {
     return { valid: false, errors: mapAjvErrors(validator.errors) };
+  }
+  // JSON Schema draft-07 cannot compare sibling fields. A project principal
+  // names the consuming project on consuming_project_id. project_id stays the
+  // project that contains the declaration, and the two ids must differ.
+  if (entityType === EntityType.GRANT) {
+    const principalError = projectGrantPrincipalError(entity);
+    if (principalError) {
+      return {
+        valid: false,
+        errors: [
+          {
+            path: "/consuming_project_id",
+            message: principalError,
+          },
+        ],
+      };
+    }
   }
   // JSON Schema draft-07 cannot compare sibling numeric fields. Match the
   // platform's semantic bounds check after the canonical shape validation.
