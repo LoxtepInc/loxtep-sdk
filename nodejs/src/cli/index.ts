@@ -141,6 +141,7 @@ import {
   runDeploymentsGetCommand,
 } from "./commands/deployments-cmd.js";
 import { runActivityListCommand } from "./commands/activity-cmd.js";
+import { runReportCommand } from "./commands/report-cmd.js";
 import {
   runInstancesList,
   runInstancesGet,
@@ -1578,6 +1579,25 @@ export async function runCli(argv: string[]): Promise<void> {
       }
       break;
     }
+      case "report": {
+        const file = getArg("--file");
+        if ((sub && !sub.startsWith("-")) || !file) {
+          console.error(
+            "Usage: loxtep report --file <path>\n" +
+              "       loxtep report --file -\n" +
+              "The JSON file is one report: title, summary, what_happened, surface, and command_or_operation.\n" +
+              "The command prints the submission id. It does not print an issue URL.",
+          );
+          process.exitCode = 1;
+          break;
+        }
+        const authResult = await requireCliClient();
+        const result = await runReportCommand(authResult.client, { file });
+        for (const line of result.stdout) console.log(line);
+        for (const line of result.stderr) console.error(line);
+        if (result.exitCode !== 0) process.exitCode = result.exitCode;
+        break;
+      }
       case "instances": {
         if (sub === "list") {
           await runInstancesList({ debug: args.includes("--debug") });

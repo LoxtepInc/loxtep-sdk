@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.15.12] - 2026-12-13
+
+### Added
+
+- `loxtep report --file <path>` and `client.session.submit_agent_report` submit a bug, improvement, or other product feedback to `POST /ai/agent-reports`. The CLI sets `client_surface` to `cli`. The method sets it to `sdk` when the caller omits it. The result is the submission id and acceptance message.
+
 ## [0.15.11] - 2026-12-13
 
 ### Added

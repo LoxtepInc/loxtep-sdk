@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.5] — 2026-12-13
+
+### Added
+
+- `SessionApi.submit_agent_report` posts a product bug, improvement, or other feedback to `POST /ai/agent-reports`. `client_surface` defaults to `sdk`. The Node command is `loxtep report --file <path>`.
+
 ## [0.12.4] — 2026-12-10
 
 ### Added

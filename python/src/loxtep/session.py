@@ -26,3 +26,16 @@ class SessionApi:
 
     def logout(self) -> dict[str, bool]:
         return {"success": True}
+
+    def submit_agent_report(self, body: dict[str, Any]) -> dict[str, Any]:
+        """POST /ai/agent-reports. Defaults client_surface to sdk."""
+        payload = dict(body)
+        payload.setdefault("client_surface", "sdk")
+        res = self._http.post("/ai/agent-reports", payload)
+        if isinstance(res, dict):
+            data = res.get("data")
+            if isinstance(data, dict) and data.get("submission_id"):
+                return data
+            if res.get("submission_id"):
+                return res
+        raise ValueError("Report was accepted but the response had no submission_id.")
