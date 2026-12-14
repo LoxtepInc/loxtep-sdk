@@ -370,21 +370,62 @@ export interface DataProductListTablesResult {
   items: DataProductTableInfo[];
 }
 
-/** A node in the data product usage map (source→consumer graph). */
-export interface UsageMapNode {
+/**
+ * Usage-map graph node.
+ *
+ * Fanout counts distinct consuming data products reached through projection
+ * edges. It does not count delivery grants. A grant is a terminal node: its
+ * fanout is 0, and it is not another data product.
+ *
+ * `kind` discriminates nodes.
+ */
+export interface UsageMapSourceNode {
   id: string;
-  kind: DataProductKind;
+  kind: 'source';
   name: string;
-  /** Number of distinct consumer DPs this source feeds (0 for consumer nodes). */
   fanout: number;
 }
 
-/** A directed edge in the data product usage map (source→consumer). */
-export interface UsageMapEdge {
+export interface UsageMapConsumerNode {
+  id: string;
+  kind: 'consumer';
+  name: string;
+  fanout: number;
+}
+
+/** Delivery grant. `id` is data_product_subscriber_id. */
+export interface UsageMapGrantNode {
+  id: string;
+  kind: 'grant';
+  /** "{access_method} · {party label}" */
+  name: string;
+  fanout: 0;
+  access_method: string;
+}
+
+export type UsageMapNode = UsageMapSourceNode | UsageMapConsumerNode | UsageMapGrantNode;
+
+/**
+ * Usage-map graph edge.
+ *
+ * `edge_type` discriminates edges. `projection_spec_id` is required on
+ * projection edges and is omitted on grant edges.
+ */
+export interface UsageMapProjectionEdge {
   source: string;
   target: string;
+  edge_type: 'projection';
   projection_spec_id: string;
 }
+
+/** Active delivery grant. `projection_spec_id` is not part of this edge. */
+export interface UsageMapGrantEdge {
+  source: string;
+  target: string;
+  edge_type: 'grant';
+}
+
+export type UsageMapEdge = UsageMapProjectionEdge | UsageMapGrantEdge;
 
 /** Response from data_products.get_usage_map(). */
 export interface UsageMapResponse {

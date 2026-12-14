@@ -138,7 +138,12 @@ export type {
   SearchResultItem,
   GlossaryTermValue,
   DataProductLexicon,
+  UsageMapSourceNode,
+  UsageMapConsumerNode,
+  UsageMapGrantNode,
   UsageMapNode,
+  UsageMapProjectionEdge,
+  UsageMapGrantEdge,
   UsageMapEdge,
   UsageMapResponse,
 } from "./data-products-types.js";

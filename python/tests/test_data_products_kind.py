@@ -8,8 +8,8 @@ from loxtep import (
     DataProduct,
     LoxtepClient,
     UsageMap,
-    UsageMapEdge,
-    UsageMapNode,
+    UsageMapProjectionEdge,
+    UsageMapSourceNode,
 )
 
 
@@ -56,13 +56,18 @@ class TestUsageMapModels:
     """Tests for UsageMapNode and UsageMapEdge models."""
 
     def test_usage_map_node(self):
-        node = UsageMapNode(id="dp-1", kind="source", name="Orders", fanout=3)
+        node = UsageMapSourceNode(id="dp-1", kind="source", name="Orders", fanout=3)
         assert node.id == "dp-1"
         assert node.kind == "source"
         assert node.fanout == 3
 
     def test_usage_map_edge(self):
-        edge = UsageMapEdge(source="dp-1", target="dp-2", projection_spec_id="ps-1")
+        edge = UsageMapProjectionEdge(
+            source="dp-1",
+            target="dp-2",
+            edge_type="projection",
+            projection_spec_id="ps-1",
+        )
         assert edge.source == "dp-1"
         assert edge.target == "dp-2"
 
@@ -73,7 +78,12 @@ class TestUsageMapModels:
                 {"id": "dp-2", "kind": "consumer", "name": "Dashboard", "fanout": 0},
             ],
             "edges": [
-                {"source": "dp-1", "target": "dp-2", "projection_spec_id": "ps-1"},
+                {
+                    "source": "dp-1",
+                    "target": "dp-2",
+                    "edge_type": "projection",
+                    "projection_spec_id": "ps-1",
+                },
             ],
         }
         usage_map = UsageMap.model_validate(data)
@@ -177,15 +187,20 @@ class TestGetUsageMap:
                         {"id": "dp-2", "kind": "consumer", "name": "Dashboard", "fanout": 0},
                     ],
                     "edges": [
-                        {"source": "dp-1", "target": "dp-2", "projection_spec_id": "ps-1"},
+                        {
+                            "source": "dp-1",
+                            "target": "dp-2",
+                            "edge_type": "projection",
+                            "projection_spec_id": "ps-1",
+                        },
                     ],
                 }
             }
             nodes, edges = client.build.data_products.get_usage_map()
         assert len(nodes) == 2
         assert len(edges) == 1
-        assert isinstance(nodes[0], UsageMapNode)
-        assert isinstance(edges[0], UsageMapEdge)
+        assert isinstance(nodes[0], UsageMapSourceNode)
+        assert isinstance(edges[0], UsageMapProjectionEdge)
         assert nodes[0].kind == "source"
         assert nodes[1].kind == "consumer"
         assert edges[0].source == "dp-1"
