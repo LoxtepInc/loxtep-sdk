@@ -67,6 +67,7 @@ const ENTITY_PRIMARY_ID_KEYS: Partial<
   [EntityType.CONTRACT]: 'contract_id',
   [EntityType.QUALITY_RULE]: 'quality_rule_id',
   [EntityType.EXPORT]: 'export_id',
+  [EntityType.GRANT]: 'grant_id',
   [EntityType.CONTAINER]: 'container_id',
   [EntityType.PROJECTION]: 'projection_id',
   [EntityType.APPROVAL]: 'approval_node_id',
@@ -125,6 +126,7 @@ const WORKFLOW_SCOPED_SEGMENTS: ReadonlyArray<
   ['contracts', EntityType.CONTRACT],
   ['quality-rules', EntityType.QUALITY_RULE],
   ['exports', EntityType.EXPORT],
+  ['grants', EntityType.GRANT],
   ['containers', EntityType.CONTAINER],
   ['projections', EntityType.PROJECTION],
   ['approvals', EntityType.APPROVAL],
@@ -135,6 +137,7 @@ const WORKFLOW_SCOPED_SEGMENTS: ReadonlyArray<
 export const RECOGNISED_PACKAGE_PATHS: readonly string[] = [
   'connectors/<file>.json',
   'domains/<file>.json',
+  'grants/<file>.json',
   'schemas/<file>.json',
   'contracts/<file>.json',
   '.loxtep/connection-bindings.json',
@@ -291,6 +294,9 @@ export function classifyPackagePath(
   if (rel.startsWith('domains/') && rel.endsWith('.json')) {
     return EntityType.DOMAIN;
   }
+  if (/^grants\/[^/]+\.json$/.test(rel)) {
+    return EntityType.GRANT;
+  }
   if (/^schemas\/[^/]+\.json$/.test(rel)) {
     return EntityType.SCHEMA;
   }
@@ -320,6 +326,7 @@ function discoverEntities(
   const roots: string[] = [
     join(projectDir, 'connectors'),
     join(projectDir, 'domains'),
+    join(projectDir, 'grants'),
     join(projectDir, 'schemas'),
     join(projectDir, 'contracts'),
   ];
@@ -801,7 +808,11 @@ function checkContractSchemaBindings(
 }
 
 export function hasLocalEntityPackage(projectDir: string): boolean {
-  if (directoryHasJson(join(projectDir, 'schemas')) || directoryHasJson(join(projectDir, 'contracts'))) {
+  if (
+    directoryHasJson(join(projectDir, 'schemas')) ||
+    directoryHasJson(join(projectDir, 'contracts')) ||
+    directoryHasJson(join(projectDir, 'grants'))
+  ) {
     return true;
   }
   const workflowsDir = join(projectDir, 'workflows');

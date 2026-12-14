@@ -14,6 +14,11 @@ export const EntityType = {
   CONTRACT: 'contracts',
   QUALITY_RULE: 'quality-rules',
   EXPORT: 'exports',
+  /**
+   * Delivery grant declaration. Project package path `grants/<id>.json`.
+   * Mirrors platform EntityType.GRANT (`grants`).
+   */
+  GRANT: 'grants',
   CONTAINER: 'containers',
   PROJECTION: 'projections',
   APPROVAL: 'approvals',
@@ -40,6 +45,7 @@ export const ENTITY_SCHEMA_FILES: Record<EntityType, string> = {
   [EntityType.CONTRACT]: 'contract.json',
   [EntityType.QUALITY_RULE]: 'quality-rule.json',
   [EntityType.EXPORT]: 'export.json',
+  [EntityType.GRANT]: 'grant.json',
   [EntityType.CONTAINER]: 'container.json',
   [EntityType.PROJECTION]: 'projection.json',
   [EntityType.APPROVAL]: 'approval.json',
