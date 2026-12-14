@@ -35,8 +35,13 @@ from .models import (
     Target,
     Trigger,
     UsageMap,
+    UsageMapConsumerNode,
     UsageMapEdge,
+    UsageMapGrantEdge,
+    UsageMapGrantNode,
     UsageMapNode,
+    UsageMapProjectionEdge,
+    UsageMapSourceNode,
 )
 
 __all__ = [
@@ -70,8 +75,13 @@ __all__ = [
     "TriggersApi",
     "AsyncTriggersApi",
     "UsageMap",
+    "UsageMapConsumerNode",
     "UsageMapEdge",
+    "UsageMapGrantEdge",
+    "UsageMapGrantNode",
     "UsageMapNode",
+    "UsageMapProjectionEdge",
+    "UsageMapSourceNode",
     "SDK_INGEST_TEMPLATE_ID",
     "build_sdk_ingest_bundle",
     "build_sdk_ingest_local_package",

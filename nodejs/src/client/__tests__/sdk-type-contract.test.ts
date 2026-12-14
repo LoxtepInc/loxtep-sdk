@@ -19,6 +19,7 @@ import type {
   DataProductCreateInput,
   UsageMapNode,
   UsageMapEdge,
+  UsageMapGrantNode,
 } from '../data-products-types.js';
 
 // ---------------------------------------------------------------------------
@@ -85,9 +86,22 @@ type _WithConsumerKindAssignable = AssertAssignable<
   DataProductCreateInput
 >;
 
-// --- UsageMapNode.kind is required ---
+// --- Usage map: kind includes grant; projection_spec_id is projection-only ---
 type _UsageMapNodeHasKind = UsageMapNode['kind'];
-type _UsageMapNodeKindType = AssertAssignable<UsageMapNode['kind'], DataProductKind>;
+type _UsageMapNodeKindType = AssertAssignable<UsageMapNode['kind'], 'source' | 'consumer' | 'grant'>;
+type _GrantIsUsageMapKind = AssertAssignable<'grant', UsageMapNode['kind']>;
+type _GrantEdgeOmitsProjectionSpec = AssertAssignable<
+  { source: string; target: string; edge_type: 'grant' },
+  UsageMapEdge
+>;
+type _ProjectionWithoutSpecRejected = AssertNotAssignable<
+  { source: string; target: string; edge_type: 'projection' },
+  UsageMapEdge
+>;
+type _ProjectionWithSpecAccepted = AssertAssignable<
+  { source: string; target: string; edge_type: 'projection'; projection_spec_id: string },
+  UsageMapEdge
+>;
 
 // ---------------------------------------------------------------------------
 // Runtime assertions (Jest tests)
@@ -192,14 +206,45 @@ describe('Property 11: SdkTypeContractInvariant — TypeScript SDK', () => {
       expect(node.kind).toBe('source');
     });
 
-    it('UsageMapEdge has source and target fields', () => {
+    it('UsageMapNode accepts kind grant', () => {
+      const node: UsageMapGrantNode = {
+        id: 'sub-1',
+        kind: 'grant',
+        name: 'event_stream · partner',
+        fanout: 0,
+        access_method: 'event_stream',
+      };
+      const asNode: UsageMapNode = node;
+      expect(asNode.kind).toBe('grant');
+      if (asNode.kind === 'grant') {
+        expect(asNode.access_method).toBe('event_stream');
+        expect(asNode.fanout).toBe(0);
+      }
+    });
+
+    it('UsageMapEdge projection edge requires projection_spec_id', () => {
       const edge: UsageMapEdge = {
         source: 'dp-1',
         target: 'dp-2',
+        edge_type: 'projection',
         projection_spec_id: 'ps-1',
       };
+      expect(edge.edge_type).toBe('projection');
+      if (edge.edge_type === 'projection') {
+        expect(edge.projection_spec_id).toBe('ps-1');
+      }
+    });
+
+    it('UsageMapEdge grant edge omits projection_spec_id', () => {
+      const edge: UsageMapEdge = {
+        source: 'dp-1',
+        target: 'sub-1',
+        edge_type: 'grant',
+      };
+      expect(edge.edge_type).toBe('grant');
       expect(edge.source).toBe('dp-1');
-      expect(edge.target).toBe('dp-2');
+      expect(edge.target).toBe('sub-1');
+      expect('projection_spec_id' in edge).toBe(false);
     });
   });
 });

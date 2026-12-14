@@ -5,7 +5,7 @@ Typed representations of API resources including DataProduct, Target,
 UsageMapNode, and UsageMapEdge.
 """
 
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -43,32 +43,92 @@ class DataProduct(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class UsageMapNode(BaseModel):
-    """A node in the Data Product Usage Map graph."""
+class UsageMapSourceNode(BaseModel):
+    """A source data product in the usage map."""
 
     id: str = Field(..., description="Data product ID")
-    kind: DataProductKind = Field(..., description="Whether this is a 'source' or 'consumer' data product")
+    kind: Literal["source"] = Field(..., description="Node kind")
     name: str = Field(..., description="Human-readable name of the data product")
-    fanout: int = Field(default=0, description="Number of distinct consumer DPs fed by this source (source nodes only)")
+    fanout: int = Field(
+        ...,
+        ge=0,
+        description="Distinct consuming data products reached through projection edges",
+    )
 
     model_config = {"extra": "allow"}
 
 
-class UsageMapEdge(BaseModel):
-    """An edge in the Data Product Usage Map graph connecting a source to a consumer."""
+class UsageMapConsumerNode(BaseModel):
+    """A consumer data product in the usage map."""
+
+    id: str = Field(..., description="Data product ID")
+    kind: Literal["consumer"] = Field(..., description="Node kind")
+    name: str = Field(..., description="Human-readable name of the data product")
+    fanout: int = Field(
+        ...,
+        ge=0,
+        description="Distinct consuming data products reached through projection edges",
+    )
+
+    model_config = {"extra": "allow"}
+
+
+class UsageMapGrantNode(BaseModel):
+    """A delivery grant. `id` is the data_product_subscriber_id. Fanout is 0."""
+
+    id: str = Field(..., description="data_product_subscriber_id")
+    kind: Literal["grant"] = Field(..., description="Node kind")
+    name: str = Field(..., description='"{access_method} · {party label}"')
+    fanout: Literal[0] = Field(..., description="Grants are terminal and do not count as consumers")
+    access_method: str = Field(..., description="How the grant is delivered")
+
+    model_config = {"extra": "forbid"}
+
+
+# Fanout counts distinct consuming data products reached through projection
+# edges. It does not count delivery grants. `kind` discriminates nodes.
+UsageMapNode = Annotated[
+    Union[UsageMapSourceNode, UsageMapConsumerNode, UsageMapGrantNode],
+    Field(discriminator="kind"),
+]
+
+
+class UsageMapProjectionEdge(BaseModel):
+    """A projection edge. `projection_spec_id` is required."""
 
     source: str = Field(..., description="Source data product ID")
-    target: str = Field(..., description="Target (consumer) data product ID")
-    projection_spec_id: str = Field(..., description="ID of the projection spec that defines this relationship")
+    target: str = Field(..., description="Target consumer data product ID")
+    edge_type: Literal["projection"] = Field(..., description="Edge discriminant")
+    projection_spec_id: str = Field(
+        ..., description="ID of the projection spec that defines this relationship"
+    )
 
     model_config = {"extra": "allow"}
+
+
+class UsageMapGrantEdge(BaseModel):
+    """An active delivery grant. `projection_spec_id` is not part of this edge."""
+
+    source: str = Field(..., description="Source data product ID")
+    target: str = Field(..., description="Grant subscriber ID")
+    edge_type: Literal["grant"] = Field(..., description="Edge discriminant")
+
+    model_config = {"extra": "forbid"}
+
+
+# `edge_type` discriminates edges. `projection_spec_id` is required on
+# projection edges and is omitted on grant edges.
+UsageMapEdge = Annotated[
+    Union[UsageMapProjectionEdge, UsageMapGrantEdge],
+    Field(discriminator="edge_type"),
+]
 
 
 class UsageMap(BaseModel):
     """The full Usage Map response containing nodes and edges."""
 
-    nodes: list[UsageMapNode] = Field(default_factory=list, description="Data product nodes")
-    edges: list[UsageMapEdge] = Field(default_factory=list, description="Source-to-consumer edges")
+    nodes: list[UsageMapNode] = Field(default_factory=list, description="Usage-map nodes")
+    edges: list[UsageMapEdge] = Field(default_factory=list, description="Usage-map edges")
 
 
 # ---------------------------------------------------------------------------

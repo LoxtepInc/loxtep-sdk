@@ -17,9 +17,12 @@ import inspect
 from typing import get_type_hints
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from loxtep import DataProduct, DataProductKind, UsageMapEdge, UsageMapNode
+
+_usage_map_node = TypeAdapter(UsageMapNode)
+_usage_map_edge = TypeAdapter(UsageMapEdge)
 from loxtep.data_products import DataProductsApi
 
 
@@ -143,38 +146,90 @@ class TestUsageMapNodeKindRequired:
     def test_usage_map_node_without_kind_raises_validation_error(self):
         """UsageMapNode missing `kind` raises ValidationError."""
         with pytest.raises(ValidationError):
-            UsageMapNode.model_validate({"id": "dp-1", "name": "Orders", "fanout": 2})
+            _usage_map_node.validate_python({"id": "dp-1", "name": "Orders", "fanout": 2})
 
     def test_usage_map_node_with_invalid_kind_raises_validation_error(self):
         """UsageMapNode with invalid kind raises ValidationError."""
         with pytest.raises(ValidationError):
-            UsageMapNode.model_validate({"id": "dp-1", "kind": "bad", "name": "Orders", "fanout": 2})
+            _usage_map_node.validate_python({"id": "dp-1", "kind": "bad", "name": "Orders", "fanout": 2})
 
     def test_usage_map_node_with_valid_kind_succeeds(self):
         """UsageMapNode with valid kind validates successfully."""
-        node = UsageMapNode.model_validate({"id": "dp-1", "kind": "source", "name": "Orders", "fanout": 3})
+        node = _usage_map_node.validate_python({"id": "dp-1", "kind": "source", "name": "Orders", "fanout": 3})
         assert node.kind == "source"
 
+    def test_usage_map_grant_node(self):
+        """UsageMapNode accepts kind grant with access_method and fanout 0."""
+        node = _usage_map_node.validate_python(
+            {
+                "id": "sub-1",
+                "kind": "grant",
+                "name": "event_stream · partner",
+                "fanout": 0,
+                "access_method": "event_stream",
+            }
+        )
+        assert node.kind == "grant"
+        assert node.access_method == "event_stream"
+        assert node.fanout == 0
+
     def test_usage_map_node_kind_field_is_required_in_schema(self):
-        """The Pydantic model schema marks `kind` as required."""
-        schema = UsageMapNode.model_json_schema()
-        required_fields = schema.get("required", [])
-        assert "kind" in required_fields
+        """Each usage-map node variant marks `kind` as required."""
+        schema = _usage_map_node.json_schema()
+        variants = schema["$defs"]
+        assert variants
+        for variant in variants.values():
+            assert "kind" in variant.get("required", [])
 
 
 class TestUsageMapEdgeContract:
     """UsageMapEdge Pydantic model contract tests."""
 
     def test_usage_map_edge_requires_source_target_projection(self):
-        """UsageMapEdge requires source, target, and projection_spec_id."""
+        """UsageMapEdge requires source and target, and a known edge_type."""
         with pytest.raises(ValidationError):
-            UsageMapEdge.model_validate({"source": "dp-1"})
+            _usage_map_edge.validate_python({"source": "dp-1"})
+
+    def test_projection_edge_requires_projection_spec_id(self):
+        """A projection edge without projection_spec_id is rejected."""
+        with pytest.raises(ValidationError):
+            _usage_map_edge.validate_python(
+                {"source": "dp-1", "target": "dp-2", "edge_type": "projection"}
+            )
 
     def test_usage_map_edge_valid(self):
-        """UsageMapEdge with all required fields validates."""
-        edge = UsageMapEdge.model_validate(
-            {"source": "dp-1", "target": "dp-2", "projection_spec_id": "ps-1"}
+        """A projection edge with projection_spec_id validates."""
+        edge = _usage_map_edge.validate_python(
+            {
+                "source": "dp-1",
+                "target": "dp-2",
+                "edge_type": "projection",
+                "projection_spec_id": "ps-1",
+            }
         )
         assert edge.source == "dp-1"
         assert edge.target == "dp-2"
+        assert edge.edge_type == "projection"
         assert edge.projection_spec_id == "ps-1"
+
+    def test_grant_edge_omits_projection_spec_id(self):
+        """A grant edge without projection_spec_id validates."""
+        edge = _usage_map_edge.validate_python(
+            {"source": "dp-1", "target": "sub-1", "edge_type": "grant"}
+        )
+        assert edge.edge_type == "grant"
+        assert edge.source == "dp-1"
+        assert edge.target == "sub-1"
+        assert not hasattr(edge, "projection_spec_id")
+
+    def test_grant_edge_rejects_projection_spec_id(self):
+        """A grant edge that includes projection_spec_id is rejected."""
+        with pytest.raises(ValidationError):
+            _usage_map_edge.validate_python(
+                {
+                    "source": "dp-1",
+                    "target": "sub-1",
+                    "edge_type": "grant",
+                    "projection_spec_id": "ps-1",
+                }
+            )
