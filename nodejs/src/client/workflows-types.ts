@@ -15,24 +15,76 @@ export interface WorkflowsListResponse {
   };
 }
 
+/**
+ * One node on the graph returned by get_graph and get_workflow_graph.
+ * `WorkflowGraph.nodes` is an object keyed by `entity_id`.
+ */
 export interface WorkflowGraphNode {
-  node_id: string;
-  workflow_id: string;
-  type: string;
-  [key: string]: unknown;
+  entity_type: string;
+  entity_id: string;
+  upstream_entity_id: string | null;
+  deployment_status: 'undeployed' | 'deployed' | 'stale';
+  container_id: string | null;
+  data: Record<string, unknown>;
 }
 
+/**
+ * One edge on the graph returned by get_graph and get_workflow_graph.
+ * Endpoints are `from` and `to`.
+ */
 export interface WorkflowGraphEdge {
-  source_node_id: string;
-  target_node_id: string;
-  [key: string]: unknown;
+  from: string;
+  to: string;
+  type: 'upstream';
+  label?: 'approved' | 'rejected' | 'error';
 }
 
+/**
+ * Materialized workflow graph.
+ * get_graph and get_workflow_graph return this object: `nodes` is a record
+ * keyed by `entity_id`, and each edge uses `from`, `to`, and `type`.
+ * Matches platform-backend workflow-graph.json (LoxtepInc/loxtep#5981).
+ */
 export interface WorkflowGraph {
+  /** Content digest of the workflow root and flow-scoped graph entities. */
+  workspace_revision?: string;
   workflow_id: string;
-  nodes: WorkflowGraphNode[];
+  organization_id: string;
+  project_id: string;
+  version: number;
+  built_at: string;
+  applied_template_digest: string | null;
+  /** Root workflow entity snapshot embedded in the graph. */
+  workflow: Record<string, unknown>;
+  nodes: Record<string, WorkflowGraphNode>;
   edges: WorkflowGraphEdge[];
-  [key: string]: unknown;
+  connectors: Record<string, Record<string, unknown>>;
+  deployment: {
+    workspace_revision?: string | null;
+    deployment_id: string | null;
+    deployed_at: string | null;
+    version_id: string | null;
+    microservice_id: string | null;
+    runtime_mapping: {
+      containers: Array<{
+        container_id: string;
+        entity_id?: string;
+        entity_type?: string;
+        bot_ids: string[];
+        queue_ids: string[];
+      }>;
+      all_bot_ids: string[];
+      all_queue_ids: string[];
+    };
+    latest_status?: string | null;
+    latest_at?: string | null;
+    latest_error?: string | null;
+  };
+  metadata: {
+    node_count: number;
+    entity_type_counts: Record<string, number>;
+    requires_redeployment: boolean;
+  };
 }
 
 export interface GetWorkflowGraphResponse {
