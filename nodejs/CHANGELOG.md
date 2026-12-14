@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.15.13] - 2026-12-14
+
+### Fixed
+
+- `get_lineage_impact` and `get_governance_flags` return the fields inside a successful tool envelope (`data_product_id`, `downstream_count`, `classification`, `pii_fields`) at the top level.
+- An event-stream delivery grant accepts a project principal (`party_subject_type: project`) when `consuming_project_id` is set and differs from the containing project.
+- `get_graph` and `get_workflow_graph` are typed as a workflow graph keyed by entity id, with edges that use `from`, `to`, and `type`.
+- Usage-map grant edges omit `projection_spec_id`. Projection edges still require it.
+
 ## [0.15.12] - 2026-12-13
 
 ### Added

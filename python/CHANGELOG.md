@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.6] — 2026-12-14
+
+### Fixed
+
+- Lineage impact and governance flag reads return the object nested under `data` when that object holds the advertised fields.
+- An event-stream delivery grant accepts a project principal when `consuming_project_id` is set and differs from the containing project.
+- Workflow graph reads are typed as nodes keyed by entity id and edges with `from`, `to`, and `type`.
+- Usage-map grant edges omit `projection_spec_id`. Projection edges still require it.
+
 ## [0.12.5] — 2026-12-13
 
 ### Added
