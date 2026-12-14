@@ -90,6 +90,26 @@ const client = new LoxtepClient({
 Refresh with `refresh(apiUrl, tokens.refresh_token)`. Prefer `loxtep login` +
 `LoxtepClient.fromWorkspace()` when you want credentials on disk for the CLI.
 
+### API tokens with split AWS credentials
+
+Long-lived `lxat_` tokens exchange for a short JWT and STS credentials. By default
+those STS keys sign **both** control-plane HTTP calls and stream SDK I/O. In
+services that already run with an instance/task IAM role (Patch agents, ECS tasks,
+etc.), use `aws_credentials_scope: 'control_plane'` so exchange and refresh apply
+STS only to HTTP; writers and bus access use the ambient credential chain.
+
+```ts
+const client = new LoxtepClient({
+  api_url: 'https://api.loxtep.io',
+  auth: { type: 'api_token', token: process.env.LOXTEP_API_TOKEN! },
+  instance_id: process.env.LOXTEP_INSTANCE_ID,
+  aws_credentials_scope: 'control_plane',
+});
+// No manual client._http.setAwsCredentials or _dropStreamSdk — token refresh is handled.
+await client.build.data_products.list();
+const writer = await client.get_writer('my-data-product');
+```
+
 3. **Scaffold the workspace**
 
    ```bash

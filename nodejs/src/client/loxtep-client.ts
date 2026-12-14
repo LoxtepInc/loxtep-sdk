@@ -19,7 +19,7 @@ function asMutableAwsCredentials(credentials: AwsCredentialIdentity): MutableAws
   return credentials as MutableAwsCredentials;
 }
 import { ValidationError } from '../errors/validation.js';
-import type { LoxtepClientOptions } from './types.js';
+import type { AwsCredentialsScope, LoxtepClientOptions } from './types.js';
 import { LoxtepHttpClient, type RateLimitInfo } from '../http/client.js';
 import { extendClientBaseUrl } from '../config/api-path.js';
 import { createDataProductsApi } from './data-products.js';
@@ -143,6 +143,7 @@ export class LoxtepClient {
   private _rsdkResolutionAttempted = false;
   /** Login STS (BusWriter) — must be passed into leo-sdk or writes use the wrong account. */
   private _awsCredentials?: MutableAwsCredentials;
+  private readonly _awsCredentialsScope: AwsCredentialsScope;
 
   /** Session & org context (MCP: loxtep_session). */
   readonly session: ReturnType<typeof createSessionApi>;
@@ -209,6 +210,7 @@ export class LoxtepClient {
     this.organization_id = options.organization_id;
     this.project_id = options.project_id;
     this.instance_id = options.instance_id;
+    this._awsCredentialsScope = options.aws_credentials_scope ?? 'all';
 
     const auth = options.auth;
     const apiTokenSession =
@@ -251,9 +253,10 @@ export class LoxtepClient {
     // (fs.existsSync({})) and is unnecessary for REST-only CLI/SDK use. Keep the
     // resolved bus config and materialize on first resolve_stream_sdk() call.
     this._rsdk = prebuiltSdk;
-    this._awsCredentials = options.credentials
-      ? asMutableAwsCredentials(options.credentials)
-      : undefined;
+    this._awsCredentials =
+      options.credentials && this._awsCredentialsScope === 'all'
+        ? asMutableAwsCredentials(options.credentials)
+        : undefined;
     this._pendingStreamResources = prebuiltSdk
       ? undefined
       : resolveStreamsConfiguration(busPartial);
@@ -450,6 +453,11 @@ export class LoxtepClient {
     if (!credentials) {
       this._http.setAwsCredentials(null);
       this._awsCredentials = undefined;
+      this._dropStreamSdk();
+      return;
+    }
+    if (this._awsCredentialsScope === 'control_plane') {
+      this._http.setAwsCredentials(credentials);
       this._dropStreamSdk();
       return;
     }

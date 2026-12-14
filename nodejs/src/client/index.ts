@@ -3,6 +3,7 @@ export type {
   LoxtepClientOptions,
   AuthOptions,
   MetricsOptions,
+  AwsCredentialsScope,
 } from "./types.js";
 export type {
   LoxtepStreamRuntime,
