@@ -20,10 +20,10 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from loxtep import DataProduct, DataProductKind, UsageMapEdge, UsageMapNode
+from loxtep.data_products import DataProductsApi
 
 _usage_map_node = TypeAdapter(UsageMapNode)
 _usage_map_edge = TypeAdapter(UsageMapEdge)
-from loxtep.data_products import DataProductsApi
 
 
 class TestDataProductKindRequired:
