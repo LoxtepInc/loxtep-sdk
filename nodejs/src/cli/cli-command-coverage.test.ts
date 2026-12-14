@@ -179,6 +179,11 @@ export const CLI_COMMAND_COVERAGE: Record<string, CommandCoverage> = {
     kind: 'integration',
     tests: ['cli-integration.test.ts', 'commands/activity-cmd.test.ts'],
   },
+  report: {
+    kind: 'unit',
+    tests: ['commands/report-cmd.test.ts', '../client/agent-report.test.ts'],
+    notes: 'loxtep report --file → client.session.submit_agent_report → POST /ai/agent-reports',
+  },
   instances: {
     kind: 'integration',
     tests: [
@@ -244,6 +249,7 @@ describe('CLI command coverage registry', () => {
       'queue',
       'metrics',
       'activity',
+      'report',
       'config',
       'connect',
       'team',

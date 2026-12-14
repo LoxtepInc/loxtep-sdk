@@ -218,6 +218,11 @@ Observe
 Activity
   activity list [--source …] [--actor …] [--resource-type …] [--from …] [--to …]
 
+Report
+  report --file <path> | --file -       Submit a bug, improvement, or other product
+                                         feedback as JSON. Prints the submission id.
+                                         Does not print an issue URL.
+
 Configuration
   config list | paths | set <key> <value>
   config export --from-connector <id> | --from-data-product <id> [--format sh|json|env]

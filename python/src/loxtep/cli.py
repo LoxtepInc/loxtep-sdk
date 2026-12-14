@@ -39,7 +39,7 @@ requires .loxtep/project.json to be attached, i.e. `loxtep attach` (Node CLI) al
 
 Any other command (ingest, deploy, transform, push, delivery, workflows create, init,
 attach, instances, domains, standards, data-contracts, triggers, improvements,
-activity, metrics, bus, lint, bundle, test, ...) delegates to the canonical Node.js CLI
+activity, report, metrics, bus, lint, bundle, test, ...) delegates to the canonical Node.js CLI
 via `npx loxtep ...` — requires Node.js/npx.
 """)
 
@@ -51,7 +51,7 @@ via `npx loxtep ...` — requires Node.js/npx.
 # every language SDK reimplements; see nodejs/src/cli/index.ts for the full command set
 # this Python package intentionally does not duplicate (ingest, deploy, transform, push,
 # delivery, workflows create, instances, attach, init, generate, domains, standards,
-# data-contracts, triggers, improvements, activity, metrics, bus, lint, bundle, test).
+# data-contracts, triggers, improvements, activity, report, metrics, bus, lint, bundle, test).
 _NATIVE_COMMANDS: dict[str, set[str] | None] = {
     "login": None,
     "query": None,

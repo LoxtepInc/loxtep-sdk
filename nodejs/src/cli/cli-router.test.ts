@@ -24,6 +24,10 @@ jest.mock('./commands/activity-cmd.js', () => ({
   runActivityListCommand: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
 }));
 
+jest.mock('./commands/report-cmd.js', () => ({
+  runReportCommand: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
+}));
+
 jest.mock('./commands/approvals-cmd.js', () => ({
   runApprovalsListCommand: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runApprovalsApproveCommand: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
@@ -338,6 +342,7 @@ import {
   runDeploymentsGetCommand,
 } from './commands/deployments-cmd.js';
 import { runActivityListCommand } from './commands/activity-cmd.js';
+import { runReportCommand } from './commands/report-cmd.js';
 import {
   runInstancesList,
   runInstancesGet,
@@ -666,6 +671,8 @@ describe('runCli router', () => {
     expect(runDeploymentsGetCommand).toHaveBeenCalled();
     await runCli(['activity', 'list']);
     expect(runActivityListCommand).toHaveBeenCalled();
+    await runCli(['report', '--file', 'report.json']);
+    expect(runReportCommand).toHaveBeenCalled();
   });
 
   it('api and deploy tokens', async () => {
@@ -749,6 +756,7 @@ describe('runCli router', () => {
     await runCli(['packs']);
     await runCli(['deployments']);
     await runCli(['activity']);
+    await runCli(['report']);
     await runCli(['instances']);
     await runCli(['instances', 'register']);
     await runCli(['projects']);

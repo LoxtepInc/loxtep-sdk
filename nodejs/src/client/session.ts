@@ -3,6 +3,8 @@
  * Thin HTTP wrapper; no dedicated microservice module yet.
  */
 
+import { readAgentReportAccepted } from './agent-report.js';
+import type { AgentReportAccepted, SubmitAgentReportInput } from './agent-report-types.js';
 import { parseCurrentUserResponse } from './current-user-response.js';
 import type { LoxtepHttpClient } from '../http/client.js';
 
@@ -27,6 +29,7 @@ export function createSessionApi(http: LoxtepHttpClient): {
   get_current_user: () => Promise<CurrentUser>;
   get_current_organization: () => Promise<CurrentOrganization>;
   logout: () => Promise<{ success: boolean }>;
+  submit_agent_report: (input: SubmitAgentReportInput) => Promise<AgentReportAccepted>;
 } {
   return {
     async get_current_user(): Promise<CurrentUser> {
@@ -52,6 +55,15 @@ export function createSessionApi(http: LoxtepHttpClient): {
     async logout(): Promise<{ success: boolean }> {
       // Hosted MCP invalidates server-side tokens; SDK callers clear local creds separately.
       return { success: true };
+    },
+
+    async submit_agent_report(input: SubmitAgentReportInput): Promise<AgentReportAccepted> {
+      const body: SubmitAgentReportInput = {
+        ...input,
+        client_surface: input.client_surface ?? 'sdk',
+      };
+      const res = await http.post<unknown>('/ai/agent-reports', body);
+      return readAgentReportAccepted(res);
     },
   };
 }

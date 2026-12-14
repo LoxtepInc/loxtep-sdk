@@ -18,7 +18,7 @@ organization ontology inference start/get/cancel/list/review, and
 
 | MCP facade | SDK namespace | Nested APIs / notes |
 | --- | --- | --- |
-| `loxtep_session` | `client.session` | `get_current_user`, `get_current_organization`, `logout` |
+| `loxtep_session` | `client.session` | `get_current_user`, `get_current_organization`, `logout`, `submit_agent_report` (CLI `loxtep report --file <path>`, sets `client_surface` to `cli`; the method defaults it to `sdk`) |
 | `loxtep_connect` | `client.connect` | `.connectors.*`, `.templates.*` |
 | `loxtep_workspace` | `client.workspace` | `.projects.*`, `.instances.*` (`list`/`get`/`create`; `get_stream_config` ↔ MCP `loxtep_observe` → `get_stream_config`, CLI `loxtep instances stream-config`). `.versions` (SDK pending — use MCP `loxtep_workspace` → `list_versions` / `create_snapshot` / `restore_version` / `compare_versions`); MCP `get_project_workspace_status` → `ProjectWorkspaceStatus` ([docs](./project-workspace-status.md)). **Resource:** `loxtep://workspace_context?project_id=<uuid>&instance_id=<uuid>` — design-time inventory for that project + Instance (CLI `loxtep whoami` prints the same pin; `loxtep attach` must match Studio). |
 | `loxtep_build` | `client.build` | `.workflows.*`, `.triggers.*`, `.data_products.*` (includes `.semantic_inference.request/get/promote` and `.consumption_suggestions.request/get/decide` ↔ `request_/get_consumption_method_suggestions`, `decide_consumption_method_suggestion`; CLI `loxtep delivery suggest|suggestions|accept|dismiss`), `.targets.*`, deploy writes, `.get_writer({ bot_id, queue })` escape hatch |
