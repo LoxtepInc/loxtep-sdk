@@ -607,7 +607,7 @@ export type {
 } from "./product-definition-types.js";
 export type { MeaningFacade } from "./meaning.js";
 export type { ReviewFacade } from "./review.js";
-export type { QueryFacade } from "./query.js";
+export type { QueryFacade, SqlOptions, SqlPage, InstanceOptions, ApplicationPolicy, GrantRequest, GrantResponse } from "./query.js";
 export type { ObserveFacade } from "./observe-facade.js";
 export type { ContextFacade } from "./context.js";
 export type { CurrentUser, CurrentOrganization } from "./session.js";
