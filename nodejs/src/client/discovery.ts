@@ -28,6 +28,30 @@ function parseToolResponse<T>(res: McpToolCallResponse): T {
   return res as unknown as T;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value != null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Successful MCP tool JSON is `{ success, data, message }` with the typed
+ * fields inside `data`. Return that inner object only when it holds every
+ * advertised field. Flat payloads and other shapes stay as parsed.
+ */
+function unwrapAdvertisedRead<T>(parsed: unknown, fields: readonly string[]): T {
+  const envelope = asRecord(parsed);
+  const data = envelope ? asRecord(envelope.data) : null;
+  const isSuccessEnvelope =
+    envelope != null &&
+    envelope.success === true &&
+    'data' in envelope &&
+    'message' in envelope &&
+    data != null &&
+    fields.every((field) => field in data);
+  return (isSuccessEnvelope ? data : parsed) as T;
+}
+
 async function callTool<T>(
   http: LoxtepHttpClient,
   name: string,
@@ -66,15 +90,24 @@ export function createDiscoveryApi(http: LoxtepHttpClient): {
     },
 
     async get_lineage_impact(dataProductId: string): Promise<GetLineageImpactResponse> {
-      return callTool<GetLineageImpactResponse>(http, 'get_lineage_impact', {
+      const parsed = await callTool<unknown>(http, 'get_lineage_impact', {
         data_product_id: dataProductId,
       });
+      return unwrapAdvertisedRead<GetLineageImpactResponse>(parsed, [
+        'data_product_id',
+        'downstream_count',
+      ]);
     },
 
     async get_governance_flags(dataProductId: string): Promise<GetGovernanceFlagsResponse> {
-      return callTool<GetGovernanceFlagsResponse>(http, 'get_governance_flags', {
+      const parsed = await callTool<unknown>(http, 'get_governance_flags', {
         data_product_id: dataProductId,
       });
+      return unwrapAdvertisedRead<GetGovernanceFlagsResponse>(parsed, [
+        'data_product_id',
+        'classification',
+        'pii_fields',
+      ]);
     },
 
     async run(): Promise<RunDiscoveryResponse> {

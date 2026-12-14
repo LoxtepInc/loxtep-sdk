@@ -24,6 +24,21 @@ def _parse_tool_response(res: Any) -> Any:
     return res
 
 
+def _unwrap_advertised_read(parsed: Any, fields: tuple[str, ...]) -> Any:
+    """Return inner data from a success/data/message envelope when it holds fields.
+
+    Flat payloads and envelopes whose data lacks an advertised field stay as parsed.
+    """
+    if not isinstance(parsed, dict):
+        return parsed
+    if parsed.get("success") is not True or "data" not in parsed or "message" not in parsed:
+        return parsed
+    data = parsed.get("data")
+    if not isinstance(data, dict) or any(field not in data for field in fields):
+        return parsed
+    return data
+
+
 class DiscoveryApi:
     """Sync discovery surface: search (with include_evidence, include_lineage), get_evidence, get_lineage_impact, get_governance_flags, run."""
 
@@ -72,14 +87,18 @@ class DiscoveryApi:
             MCP_TOOLS_PATH,
             {"name": "get_lineage_impact", "arguments": {"data_product_id": data_product_id}},
         )
-        return _parse_tool_response(res)
+        return _unwrap_advertised_read(
+            _parse_tool_response(res), ("data_product_id", "downstream_count")
+        )
 
     def get_governance_flags(self, data_product_id: str) -> dict[str, Any]:
         res = self._http.post(
             MCP_TOOLS_PATH,
             {"name": "get_governance_flags", "arguments": {"data_product_id": data_product_id}},
         )
-        return _parse_tool_response(res)
+        return _unwrap_advertised_read(
+            _parse_tool_response(res), ("data_product_id", "classification", "pii_fields")
+        )
 
     def run(self) -> dict[str, Any]:
         res = self._http.post(MCP_TOOLS_PATH, {"name": "run_discovery", "arguments": {}})
@@ -134,14 +153,18 @@ class AsyncDiscoveryApi:
             MCP_TOOLS_PATH,
             {"name": "get_lineage_impact", "arguments": {"data_product_id": data_product_id}},
         )
-        return _parse_tool_response(res)
+        return _unwrap_advertised_read(
+            _parse_tool_response(res), ("data_product_id", "downstream_count")
+        )
 
     async def get_governance_flags(self, data_product_id: str) -> dict[str, Any]:
         res = await self._http.post(
             MCP_TOOLS_PATH,
             {"name": "get_governance_flags", "arguments": {"data_product_id": data_product_id}},
         )
-        return _parse_tool_response(res)
+        return _unwrap_advertised_read(
+            _parse_tool_response(res), ("data_product_id", "classification", "pii_fields")
+        )
 
     async def run(self) -> dict[str, Any]:
         res = await self._http.post(MCP_TOOLS_PATH, {"name": "run_discovery", "arguments": {}})

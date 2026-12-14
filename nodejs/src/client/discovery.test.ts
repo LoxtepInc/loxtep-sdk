@@ -109,6 +109,81 @@ describe('createDiscoveryApi', () => {
     });
   });
 
+  function httpReturning(payload: unknown): LoxtepHttpClient {
+    return {
+      post: async () => ({
+        success: true,
+        data: {
+          content: [{ type: 'text', text: JSON.stringify(payload) }],
+        },
+      }),
+    } as unknown as LoxtepHttpClient;
+  }
+
+  it('get_lineage_impact returns data_product_id at the top level when it is only under data', async () => {
+    const api = createDiscoveryApi(
+      httpReturning({
+        success: true,
+        data: { data_product_id: 'dp-1', downstream_count: 5 },
+        message: 'lineage loaded',
+      })
+    );
+
+    const result = await api.get_lineage_impact('dp-1');
+
+    expect(result).toEqual({ data_product_id: 'dp-1', downstream_count: 5 });
+    expect(result.data_product_id).toBe('dp-1');
+  });
+
+  it('get_governance_flags returns data_product_id at the top level when it is only under data', async () => {
+    const api = createDiscoveryApi(
+      httpReturning({
+        success: true,
+        data: {
+          data_product_id: 'dp-1',
+          classification: 'confidential',
+          pii_fields: ['email'],
+        },
+        message: 'governance loaded',
+      })
+    );
+
+    const result = await api.get_governance_flags('dp-1');
+
+    expect(result).toEqual({
+      data_product_id: 'dp-1',
+      classification: 'confidential',
+      pii_fields: ['email'],
+    });
+    expect(result.data_product_id).toBe('dp-1');
+  });
+
+  it('leaves lineage and governance payloads unchanged when they are already flat or data lacks the typed fields', async () => {
+    const flatLineage = createDiscoveryApi(
+      httpReturning({ data_product_id: 'dp-flat', downstream_count: 1 })
+    );
+    await expect(flatLineage.get_lineage_impact('dp-flat')).resolves.toEqual({
+      data_product_id: 'dp-flat',
+      downstream_count: 1,
+    });
+
+    const partial = {
+      success: true,
+      data: { data_product_id: 'dp-partial' },
+      message: 'missing downstream_count',
+    };
+    const partialLineage = createDiscoveryApi(httpReturning(partial));
+    await expect(partialLineage.get_lineage_impact('dp-partial')).resolves.toEqual(partial);
+
+    const partialFlags = {
+      success: true,
+      data: { data_product_id: 'dp-partial', classification: null },
+      message: 'missing pii_fields',
+    };
+    const flags = createDiscoveryApi(httpReturning(partialFlags));
+    await expect(flags.get_governance_flags('dp-partial')).resolves.toEqual(partialFlags);
+  });
+
   it('run calls POST with run_discovery and empty arguments', async () => {
     let capturedBody: unknown = null;
     const http = {
