@@ -95,6 +95,13 @@ class ValidationError(LoxtepError):
         self.field_errors = field_errors or []
 
 
+class AmbiguousCanonicalKeyError(LoxtepError):
+    """Several thesaurus terms match one alias at equal precedence."""
+
+    def __init__(self, message: str, details: Optional[dict[str, Any]] = None) -> None:
+        super().__init__(message, code="AMBIGUOUS_CANONICAL_KEY", details=details)
+
+
 class RateLimitError(LoxtepError):
     """429 Too Many Requests."""
 

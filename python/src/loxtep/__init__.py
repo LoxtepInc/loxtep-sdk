@@ -12,6 +12,7 @@ from .client import AsyncLoxtepClient, LoxtepClient
 from .targets import AsyncTargetsApi, TargetsApi
 from .triggers import AsyncTriggersApi, TriggersApi
 from .errors import (
+    AmbiguousCanonicalKeyError,
     AuthenticationError,
     AuthorizationError,
     ConflictError,
@@ -54,6 +55,7 @@ __all__ = [
     "exchange_api_token",
     "ApiTokenSession",
     "LoxtepError",
+    "AmbiguousCanonicalKeyError",
     "AuthenticationError",
     "AuthorizationError",
     "NotFoundError",

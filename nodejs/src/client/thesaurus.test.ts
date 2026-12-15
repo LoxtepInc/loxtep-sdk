@@ -194,38 +194,243 @@ describe('createThesaurusApi', () => {
     });
   });
 
-  it('resolve_canonical_key matches canonical key case-insensitively', async () => {
+  it('resolve_canonical_key returns the single server match', async () => {
+    let capturedPath = '';
     const http = {
-      get: async () => ({ success: true as const, data: { terms: [TERM] } }),
+      get: async (path: string) => {
+        capturedPath = path;
+        return {
+          success: true as const,
+          data: { ambiguous: false, terms: [TERM] },
+        };
+      },
     } as unknown as LoxtepHttpClient;
 
     const api = createThesaurusApi(http, 'org1');
     await expect(api.resolve_canonical_key('ORDER_ID')).resolves.toBe('order_id');
+    expect(capturedPath).toBe('/graph/organizations/org1/thesaurus?resolve=ORDER_ID');
   });
 
   it('resolve_canonical_key matches alias path', async () => {
+    const paths: string[] = [];
     const http = {
-      get: async () => ({ success: true as const, data: { terms: [TERM] } }),
+      get: async (path: string) => {
+        paths.push(path);
+        return {
+          success: true as const,
+          data: { ambiguous: false, terms: [TERM] },
+        };
+      },
     } as unknown as LoxtepHttpClient;
 
     const api = createThesaurusApi(http, 'org1');
     await expect(api.resolve_canonical_key('order.id')).resolves.toBe('order_id');
     await expect(api.resolve_canonical_key('orderid')).resolves.toBe('order_id');
+    expect(paths).toEqual([
+      '/graph/organizations/org1/thesaurus?resolve=order.id',
+      '/graph/organizations/org1/thesaurus?resolve=orderid',
+    ]);
   });
 
   it('resolve_canonical_key returns null when unknown', async () => {
+    let capturedPath = '';
     const http = {
-      get: async () => ({ success: true as const, data: { terms: [TERM] } }),
+      get: async (path: string) => {
+        capturedPath = path;
+        return {
+          success: true as const,
+          data: { ambiguous: false, terms: [] },
+        };
+      },
     } as unknown as LoxtepHttpClient;
 
     const api = createThesaurusApi(http, 'org1');
     await expect(api.resolve_canonical_key('unknown')).resolves.toBeNull();
+    expect(capturedPath).toBe('/graph/organizations/org1/thesaurus?resolve=unknown');
   });
 
   it('resolve_canonical_key throws without org', async () => {
     const http = { get: async () => ({}) } as unknown as LoxtepHttpClient;
     const api = createThesaurusApi(http);
     await expect(api.resolve_canonical_key('x')).rejects.toThrow(/organization_id required/);
+  });
+
+  it('resolve_canonical_key asks the server which terms match', async () => {
+    let capturedPath = '';
+    const http = {
+      get: async (path: string) => {
+        capturedPath = path;
+        return {
+          success: true as const,
+          data: { ambiguous: false, terms: [TERM] },
+        };
+      },
+    } as unknown as LoxtepHttpClient;
+
+    const api = createThesaurusApi(http, 'org1');
+    await expect(api.resolve_canonical_key('order.id')).resolves.toBe('order_id');
+    expect(capturedPath).toBe(
+      '/graph/organizations/org1/thesaurus?resolve=order.id'
+    );
+  });
+
+  it('resolve_canonical_key throws when several equal-precedence terms match', async () => {
+    const terms = [
+      {
+        ...TERM,
+        term_id: 't1',
+        canonical_key: 'crm.status',
+        term_uri: 'urn:crm:status',
+        precedence: 100,
+        aliases: [{ system: 'crm', path: 'status' }],
+      },
+      {
+        ...TERM,
+        term_id: 't2',
+        canonical_key: 'billing.status',
+        term_uri: 'urn:billing:status',
+        precedence: 100,
+        aliases: [{ system: 'billing', path: 'status' }],
+      },
+    ];
+    const http = {
+      get: async () => ({
+        success: true as const,
+        data: { ambiguous: true, terms },
+      }),
+    } as unknown as LoxtepHttpClient;
+
+    const api = createThesaurusApi(http, 'org1');
+    await expect(api.resolve_canonical_key('status')).rejects.toMatchObject({
+      name: 'AmbiguousCanonicalKeyError',
+      code: 'AMBIGUOUS_CANONICAL_KEY',
+      details: {
+        key_or_alias: 'status',
+        match_count: 2,
+        candidates: [
+          {
+            canonical_key: 'crm.status',
+            term_id: 't1',
+            term_uri: 'urn:crm:status',
+            precedence: 100,
+          },
+          {
+            canonical_key: 'billing.status',
+            term_id: 't2',
+            term_uri: 'urn:billing:status',
+            precedence: 100,
+          },
+        ],
+      },
+    });
+  });
+
+  it('resolve_canonical_key rejects a blank key before calling the server', async () => {
+    let called = false;
+    const http = {
+      get: async () => {
+        called = true;
+        return { success: true as const, data: { terms: [] } };
+      },
+    } as unknown as LoxtepHttpClient;
+
+    const api = createThesaurusApi(http, 'org1');
+    await expect(api.resolve_canonical_key('')).rejects.toThrow(/key_or_alias is required/);
+    expect(called).toBe(false);
+  });
+
+  it('resolve_canonical_key rejects a body that omits terms', async () => {
+    const http = {
+      get: async () => ({ success: true as const, data: { ambiguous: false } }),
+    } as unknown as LoxtepHttpClient;
+
+    const api = createThesaurusApi(http, 'org1');
+    await expect(api.resolve_canonical_key('status')).rejects.toMatchObject({
+      name: 'LoxtepError',
+      code: 'THESAURUS_RESOLVE_RESPONSE_INVALID',
+    });
+  });
+
+  it('resolve_canonical_key rejects an unambiguous flag with several terms', async () => {
+    const http = {
+      get: async () => ({
+        success: true as const,
+        data: {
+          ambiguous: false,
+          terms: [TERM, { ...TERM, term_id: 't2', canonical_key: 'other_id' }],
+        },
+      }),
+    } as unknown as LoxtepHttpClient;
+
+    const api = createThesaurusApi(http, 'org1');
+    await expect(api.resolve_canonical_key('status')).rejects.toMatchObject({
+      code: 'THESAURUS_RESOLVE_RESPONSE_INVALID',
+    });
+  });
+
+  it('resolve_canonical_key rejects a candidate that omits canonical_key', async () => {
+    const http = {
+      get: async () => ({
+        success: true as const,
+        data: {
+          ambiguous: false,
+          terms: [{ term_id: 't1', term_uri: null, precedence: 100 }],
+        },
+      }),
+    } as unknown as LoxtepHttpClient;
+
+    const api = createThesaurusApi(http, 'org1');
+    await expect(api.resolve_canonical_key_matches('status')).rejects.toMatchObject({
+      code: 'THESAURUS_RESOLVE_RESPONSE_INVALID',
+    });
+  });
+
+  it('resolve_canonical_key_matches reports cardinality and every candidate', async () => {
+    const terms = [
+      {
+        ...TERM,
+        term_id: 't1',
+        canonical_key: 'crm.status',
+        term_uri: 'urn:crm:status',
+        precedence: 100,
+        aliases: [{ path: 'status' }],
+      },
+      {
+        ...TERM,
+        term_id: 't2',
+        canonical_key: 'billing.status',
+        term_uri: 'urn:billing:status',
+        precedence: 100,
+        aliases: [{ path: 'status' }],
+      },
+    ];
+    const http = {
+      get: async () => ({
+        success: true as const,
+        data: { ambiguous: true, terms },
+      }),
+    } as unknown as LoxtepHttpClient;
+
+    const api = createThesaurusApi(http, 'org1');
+    await expect(api.resolve_canonical_key_matches('status')).resolves.toEqual({
+      ambiguous: true,
+      match_count: 2,
+      canonical_key: null,
+      candidates: [
+        {
+          canonical_key: 'crm.status',
+          term_id: 't1',
+          term_uri: 'urn:crm:status',
+          precedence: 100,
+        },
+        {
+          canonical_key: 'billing.status',
+          term_id: 't2',
+          term_uri: 'urn:billing:status',
+          precedence: 100,
+        },
+      ],
+    });
   });
 
   it('append_synonym POSTs synonym body with default precedence', async () => {

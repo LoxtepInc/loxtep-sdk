@@ -53,6 +53,25 @@ export interface ThesaurusResolveResponse {
   data: { canonical_key: string };
 }
 
+/** One term returned by `GET .../thesaurus?resolve=`. */
+export interface CanonicalKeyCandidate {
+  canonical_key: string;
+  term_id: string;
+  term_uri: string | null;
+  precedence: number | null;
+}
+
+/**
+ * Result of `resolve_canonical_key_matches`.
+ * `canonical_key` is set only when `match_count` is 1.
+ */
+export interface CanonicalKeyResolution {
+  ambiguous: boolean;
+  match_count: number;
+  canonical_key: string | null;
+  candidates: CanonicalKeyCandidate[];
+}
+
 export interface CreateThesaurusTermInput {
   canonical_key: string;
   scheme?: ThesaurusScheme;

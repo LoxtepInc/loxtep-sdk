@@ -1,8 +1,10 @@
 """Basic tests for LoxtepClient and error parsing."""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
-from loxtep import LoxtepClient
+import pytest
+
+from loxtep import AmbiguousCanonicalKeyError, AsyncLoxtepClient, LoxtepClient, LoxtepError
 from loxtep.errors import (
     AuthenticationError,
     NotFoundError,
@@ -109,6 +111,7 @@ def test_nested_apis_and_snake_case_methods():
         "sync_vocabulary",
         "create_enterprise_override",
         "resolve_canonical_key",
+        "resolve_canonical_key_matches",
         "append_synonym",
     ):
         assert hasattr(client.meaning.thesaurus, m), m
@@ -169,17 +172,112 @@ def test_define_facades_make_real_http_calls():
     client.close()
 
 
+def _resolve_body(path: str) -> dict:
+    key = path.split("resolve=", 1)[1]
+    if key == "nope":
+        return {"success": True, "data": {"ambiguous": False, "terms": []}}
+    return {
+        "success": True,
+        "data": {
+            "ambiguous": False,
+            "terms": [
+                {
+                    "canonical_key": "customer_id",
+                    "term_id": "t1",
+                    "term_uri": None,
+                    "precedence": 100,
+                    "aliases": [{"path": "cust_id"}],
+                }
+            ],
+        },
+    }
+
+
 def test_thesaurus_resolve_canonical_key_matches_alias():
     client = LoxtepClient(api_url="https://api.example.com", organization_id="org1")
-    with patch.object(client._http, "get") as mock_get:
-        mock_get.return_value = {
-            "success": True,
-            "data": {"terms": [{"canonical_key": "customer_id", "aliases": [{"path": "cust_id"}]}]},
-        }
+    with patch.object(client._http, "get", side_effect=lambda path: _resolve_body(path)) as mock_get:
         assert client.meaning.thesaurus.resolve_canonical_key("cust_id") == "customer_id"
         assert client.meaning.thesaurus.resolve_canonical_key("CUSTOMER_ID") == "customer_id"
         assert client.meaning.thesaurus.resolve_canonical_key("nope") is None
+        assert mock_get.call_args_list[0].args[0].endswith("/thesaurus?resolve=cust_id")
+        assert mock_get.call_args_list[1].args[0].endswith("/thesaurus?resolve=CUSTOMER_ID")
+        assert mock_get.call_args_list[2].args[0].endswith("/thesaurus?resolve=nope")
     client.close()
+
+
+def test_thesaurus_resolve_canonical_key_is_ambiguous():
+    client = LoxtepClient(api_url="https://api.example.com", organization_id="org1")
+    terms = [
+        {
+            "canonical_key": "crm.status",
+            "term_id": "t1",
+            "term_uri": "urn:crm:status",
+            "precedence": 100,
+        },
+        {
+            "canonical_key": "billing.status",
+            "term_id": "t2",
+            "term_uri": "urn:billing:status",
+            "precedence": 100,
+        },
+    ]
+    with patch.object(client._http, "get", return_value={"success": True, "data": {"ambiguous": True, "terms": terms}}):
+        with pytest.raises(AmbiguousCanonicalKeyError) as exc:
+            client.meaning.thesaurus.resolve_canonical_key("status")
+        assert exc.value.code == "AMBIGUOUS_CANONICAL_KEY"
+        assert exc.value.details["match_count"] == 2
+        assert [row["canonical_key"] for row in exc.value.details["candidates"]] == [
+            "crm.status",
+            "billing.status",
+        ]
+        resolution = client.meaning.thesaurus.resolve_canonical_key_matches("status")
+        assert resolution == {
+            "ambiguous": True,
+            "match_count": 2,
+            "canonical_key": None,
+            "candidates": terms,
+        }
+    client.close()
+
+
+def test_thesaurus_resolve_rejects_invalid_body():
+    client = LoxtepClient(api_url="https://api.example.com", organization_id="org1")
+    with patch.object(client._http, "get", return_value={"success": True, "data": {"ambiguous": False}}):
+        with pytest.raises(LoxtepError) as exc:
+            client.meaning.thesaurus.resolve_canonical_key("status")
+        assert exc.value.code == "THESAURUS_RESOLVE_RESPONSE_INVALID"
+    client.close()
+
+
+@pytest.mark.asyncio
+async def test_thesaurus_resolve_canonical_key_async_reports_candidates():
+    client = AsyncLoxtepClient(api_url="https://api.example.com", organization_id="org1")
+    terms = [
+        {
+            "canonical_key": "crm.status",
+            "term_id": "t1",
+            "term_uri": "urn:crm:status",
+            "precedence": 100,
+        },
+        {
+            "canonical_key": "billing.status",
+            "term_id": "t2",
+            "term_uri": "urn:billing:status",
+            "precedence": 100,
+        },
+    ]
+    with patch.object(
+        client._http,
+        "get",
+        new=AsyncMock(return_value={"success": True, "data": {"ambiguous": True, "terms": terms}}),
+    ):
+        with pytest.raises(AmbiguousCanonicalKeyError) as exc:
+            await client.meaning.thesaurus.resolve_canonical_key("status")
+        assert exc.value.details["match_count"] == 2
+        resolution = await client.meaning.thesaurus.resolve_canonical_key_matches("status")
+        assert resolution["ambiguous"] is True
+        assert resolution["canonical_key"] is None
+        assert resolution["match_count"] == 2
 
 
 def test_workflows_list_returns_data():

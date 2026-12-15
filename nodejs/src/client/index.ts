@@ -299,6 +299,8 @@ export type {
   ThesaurusTerm,
   ThesaurusListResponse,
   ThesaurusResolveResponse,
+  CanonicalKeyCandidate,
+  CanonicalKeyResolution,
   ThesaurusScheme,
   ThesaurusAlias,
   CreateThesaurusTermInput,
