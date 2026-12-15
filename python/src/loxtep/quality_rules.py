@@ -1,8 +1,10 @@
 """
 Product quality rules and suggested quality rules (parity with Node ``client.define.quality_rules``).
 
-Backend: ``/dataproducts/quality-rules`` (CRUD) and
-``/dataproducts/dataproducts/{id}/quality/suggestions`` (ask, review, decide).
+Backend: ``/dataproducts/quality-rules`` (CRUD).
+Suggestion calls use the in-service path ``/dataproducts/{id}/quality/suggestions``
+(ask, review, decide). Platform URL resolution publishes
+``/dataproducts/dataproducts/{id}/quality/suggestions``.
 There is no GET-by-id route for rules; ``get`` lists and finds the id.
 """
 
@@ -33,7 +35,7 @@ def _rule_path(rule_id: str) -> str:
 def _suggestions_path(data_product_id: str) -> str:
     if not data_product_id:
         raise ValueError("data_product_id is required")
-    return f"/dataproducts/dataproducts/{quote(str(data_product_id), safe='')}/quality/suggestions"
+    return f"/dataproducts/{quote(str(data_product_id), safe='')}/quality/suggestions"
 
 
 def _decision_body(decision: Mapping[str, Any]) -> dict[str, Any]:

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Quality rule suggestion reads, requests, and decisions use the in-service path `/dataproducts/{id}/quality/suggestions`. Workspace and CLI clients resolve that to the deployed route `/dataproducts/dataproducts/{id}/quality/suggestions` (LoxtepInc/loxtep#5963).
+
 ## [0.15.14] - 2026-12-14
 
 ### Added

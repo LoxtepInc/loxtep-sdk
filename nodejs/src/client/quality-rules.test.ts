@@ -1,5 +1,6 @@
 import { createQualityRulesApi } from './quality-rules.js';
 import type { LoxtepHttpClient } from '../http/client.js';
+import { buildPlatformRequestUrl } from '../config/platform-request-url.js';
 
 describe('quality rules', () => {
   it('gets a rule by scanning the list', async () => {
@@ -53,7 +54,7 @@ describe('quality rules', () => {
 
 describe('quality rule suggestions', () => {
   const DP = 'dp-1';
-  const base = `/dataproducts/dataproducts/${DP}/quality/suggestions`;
+  const base = `/dataproducts/${DP}/quality/suggestions`;
   function http() {
     return {
       get: jest.fn(async () => ({ data: { run_id: 'run-1', suggestions: [] } })),
@@ -82,6 +83,21 @@ describe('quality rule suggestions', () => {
       action: 'accept',
       overrides: { threshold: 99 },
     });
+  });
+
+  it('resolves suggestion reads and decisions to the deployed gateway route', async () => {
+    const h = http();
+    const api = createQualityRulesApi(h).suggestions;
+    await api.get(DP);
+    const clientPath = h.get.mock.calls[0][0] as string;
+    expect(buildPlatformRequestUrl('https://apidev.loxtep.io', clientPath)).toBe(
+      `https://apidev.loxtep.io/dataproducts/dataproducts/${DP}/quality/suggestions`
+    );
+    await api.decide(DP, { run_id: 'run-1', suggestion_key: 'k', action: 'dismiss' });
+    const decidePath = h.post.mock.calls.at(-1)?.[0] as string;
+    expect(buildPlatformRequestUrl('https://apidev.loxtep.io', decidePath)).toBe(
+      `https://apidev.loxtep.io/dataproducts/dataproducts/${DP}/quality/suggestions/decide`
+    );
   });
 
   it('rejects overrides on dismiss and a missing product id', async () => {

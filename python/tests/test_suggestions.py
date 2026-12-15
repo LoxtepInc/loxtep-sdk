@@ -6,9 +6,10 @@ import pytest
 
 from loxtep import AsyncLoxtepClient, LoxtepClient
 from loxtep.errors import LoxtepError
+from loxtep.gateway_url import build_platform_request_url
 
 DP = "dp-1"
-QBASE = f"/dataproducts/dataproducts/{DP}/quality/suggestions"
+QBASE = f"/dataproducts/{DP}/quality/suggestions"
 CBASE = f"/dataproducts/dataproducts/{DP}/delivery/suggestions"
 
 
@@ -44,6 +45,22 @@ def test_quality_rule_suggestions_request_get_decide():
                 "overrides": {"threshold": 99},
             },
         )
+    client.close()
+
+
+def test_quality_rule_suggestions_resolve_to_deployed_route():
+    client = _client()
+    host = "https://apidev.loxtep.io"
+    public = f"{host}/dataproducts/dataproducts/{DP}/quality/suggestions"
+    with patch.object(client._http, "get") as get, patch.object(client._http, "post") as post:
+        get.return_value = {"data": {"run_id": "run-1", "suggestions": []}}
+        post.return_value = {"data": {}}
+        client.define.quality_rules.suggestions.get(DP)
+        assert build_platform_request_url(host, get.call_args[0][0]) == public
+        client.define.quality_rules.suggestions.decide(
+            DP, {"run_id": "run-1", "suggestion_key": "k", "action": "dismiss"}
+        )
+        assert build_platform_request_url(host, post.call_args[0][0]) == f"{public}/decide"
     client.close()
 
 
