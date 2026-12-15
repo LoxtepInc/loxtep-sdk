@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.7] — 2026-12-14
+
+### Added
+
+- Application SQL table queries on the client (`select`, `where`, `order_by`, `limit`, `offset`, `execute`), documented in the README.
+
 ## [0.12.6] — 2026-12-14
 
 ### Fixed
