@@ -1,5 +1,8 @@
 import type { ConfigurationResources, LoxtepStreamRuntime } from '../rstreams/leo-runtime.js';
 
+/** Where API-token or explicit STS credentials are used after exchange or `set_aws_credentials`. */
+export type AwsCredentialsScope = 'all' | 'control_plane';
+
 /**
  * Client options. All API-facing fields use snake_case per backend conventions.
  */
@@ -61,6 +64,12 @@ export interface LoxtepClientOptions {
   fetch_fn?: typeof fetch;
   /** Optional AWS credentials (for tests; avoids credential provider chain). */
   credentials?: { accessKeyId: string; secretAccessKey: string; sessionToken?: string };
+  /**
+   * Where exchanged or explicit STS credentials apply.
+   * - `all` (default): control-plane HTTP SigV4 and stream SDK (writers, bus).
+   * - `control_plane`: HTTP only; stream SDK uses the ambient AWS credential chain (ECS task role, env vars, etc.).
+   */
+  aws_credentials_scope?: 'all' | 'control_plane';
   /**
    * Audit UX surface sent as `x-loxtep-client` (studio|mcp|cli|sdk|api|agent|system).
    * Defaults to `sdk` in the HTTP client; CLI sets `cli`.

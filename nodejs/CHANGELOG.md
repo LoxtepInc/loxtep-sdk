@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `aws_credentials_scope` on `LoxtepClient` (`'all'` default, or `'control_plane'`). With `'control_plane'`, API-token exchange and `set_aws_credentials` update control-plane HTTP SigV4 only; writers, queues, and the stream bus use the ambient AWS credential chain (for example an ECS task role). Credential refresh still re-exchanges the token and drops a materialized stream SDK so bus access does not keep stale exchanged STS keys.
+
 ## [0.15.13] - 2026-12-14
 
 ### Fixed

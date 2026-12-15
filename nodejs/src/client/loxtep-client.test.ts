@@ -1318,6 +1318,173 @@ describe('LoxtepClient', () => {
     await client.resolve_stream_sdk();
   });
 
+  it('aws_credentials_scope control_plane keeps STS on HTTP only and uses ambient creds for streams', async () => {
+    const leoRuntime = await import('../rstreams/leo-runtime.js');
+    const createSpy = jest.spyOn(leoRuntime, 'createRStreamsSdk');
+
+    const streams = {
+      Region: 'us-east-1',
+      LeoEvent: 'e',
+      LeoStream: 's',
+      LeoCron: 'c',
+      LeoS3: 'bucket',
+      LeoKinesisStream: 'k',
+      LeoFirehoseStream: 'f',
+      LeoSettings: 'set',
+    };
+    const client = new LoxtepClient({
+      url_resolution: 'legacy',
+      api_url: 'https://api.example.com',
+      auth: { type: 'jwt', token: 'x' },
+      aws_credentials_scope: 'control_plane',
+      streams,
+    });
+    const internal = client as unknown as {
+      _awsCredentials?: unknown;
+      _rsdk?: unknown;
+    };
+
+    client.set_aws_credentials({
+      accessKeyId: 'ASIA-EXCHANGED',
+      secretAccessKey: 'secret',
+      sessionToken: 'sess',
+    });
+    expect(internal._awsCredentials).toBeUndefined();
+
+    await client.resolve_stream_sdk();
+    expect(createSpy).toHaveBeenCalledWith(streams, { credentials: undefined });
+
+    createSpy.mockRestore();
+  });
+
+  it('aws_credentials_scope control_plane drops stream SDK on credential refresh', async () => {
+    const rsdk = { load: () => ({}) } as unknown as LoxtepStreamRuntime;
+    const client = new LoxtepClient({
+      url_resolution: 'legacy',
+      api_url: 'https://api.example.com',
+      auth: { type: 'jwt', token: 'x' },
+      aws_credentials_scope: 'control_plane',
+      streams_sdk: rsdk,
+    });
+    const internal = client as unknown as { _rsdk?: unknown };
+    expect(internal._rsdk).toBe(rsdk);
+
+    client.set_aws_credentials({
+      accessKeyId: 'ASIA-REFRESH',
+      secretAccessKey: 'secret',
+      sessionToken: 'sess',
+    });
+    expect(internal._rsdk).toBeUndefined();
+  });
+
+  it('api_token with control_plane exchanges STS for HTTP only', async () => {
+    const fetchFn = jest.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('/organizations/auth/api-token')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              access_token: 'jwt',
+              expires_in: 900,
+              role: 'integration',
+              aws_credentials: {
+                access_key_id: 'ASIA-EXCHANGED',
+                secret_access_key: 'secret',
+                session_token: 'sess',
+                expiration: new Date(Date.now() + 900_000).toISOString(),
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: { items: [], pagination: {} } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const client = new LoxtepClient({
+      api_url: 'https://apidev.loxtep.io',
+      auth: { type: 'api_token', token: 'lxat_abc' },
+      aws_credentials_scope: 'control_plane',
+      credentials: { accessKeyId: 'bootstrap', secretAccessKey: 'bootstrap' },
+      fetch_fn: fetchFn as unknown as typeof fetch,
+    });
+    const internal = client as unknown as { _awsCredentials?: unknown };
+
+    await client.define.domains.list();
+    expect(internal._awsCredentials).toBeUndefined();
+    expect(fetchFn.mock.calls.some(([u]) => String(u).includes('/auth/api-token'))).toBe(true);
+  });
+
+  it('api_token control_plane re-exchange drops a materialized stream SDK', async () => {
+    const soon = new Date(Date.now() + 30_000).toISOString();
+    const later = new Date(Date.now() + 900_000).toISOString();
+    let exchangeCount = 0;
+    const fetchFn = jest.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes('/organizations/auth/api-token')) {
+        exchangeCount += 1;
+        const expiration = exchangeCount === 1 ? soon : later;
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              access_token: `jwt-${exchangeCount}`,
+              expires_in: exchangeCount === 1 ? 30 : 900,
+              role: 'integration',
+              aws_credentials: {
+                access_key_id: exchangeCount === 1 ? 'OLD' : 'NEW',
+                secret_access_key: 'secret',
+                session_token: 'sess',
+                expiration,
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: { items: [], pagination: {} } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const streams = {
+      Region: 'us-east-1',
+      LeoEvent: 'e',
+      LeoStream: 's',
+      LeoCron: 'c',
+      LeoS3: 'bucket',
+      LeoKinesisStream: 'k',
+      LeoFirehoseStream: 'f',
+      LeoSettings: 'set',
+    };
+    const leoRuntime = await import('../rstreams/leo-runtime.js');
+    const mockSdk = { configuration: { resources: streams } } as unknown as LoxtepStreamRuntime;
+    const createSpy = jest.spyOn(leoRuntime, 'createRStreamsSdk').mockReturnValue(mockSdk);
+
+    const client = new LoxtepClient({
+      api_url: 'https://apidev.loxtep.io',
+      auth: { type: 'api_token', token: 'lxat_abc' },
+      aws_credentials_scope: 'control_plane',
+      streams,
+      credentials: { accessKeyId: 'bootstrap', secretAccessKey: 'bootstrap' },
+      fetch_fn: fetchFn as unknown as typeof fetch,
+    });
+    const internal = client as unknown as { _rsdk?: unknown };
+
+    await client.define.domains.list();
+    await client.resolve_stream_sdk();
+    expect(internal._rsdk).toBeDefined();
+
+    await client.define.domains.list();
+    expect(exchangeCount).toBeGreaterThanOrEqual(2);
+    expect(internal._rsdk).toBeUndefined();
+
+    createSpy.mockRestore();
+  });
+
   it('get_writer and get_reader delegate to data products API', async () => {
     const client = new LoxtepClient({
       url_resolution: 'legacy',
