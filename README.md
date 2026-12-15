@@ -128,6 +128,107 @@ See [`python/docs/sdk-first-ingest.md`](./python/docs/sdk-first-ingest.md) and
 [`python/README.md`](./python/README.md). Skills / workflow-authoring helpers are
 not yet ported from Node; codegen and `from_workspace()` are native Python.
 
+## Application SQL
+
+With a client authorized for `analytics:execute`, use `client.query.sql` for
+one page of a read-only warehouse query. This requires the warehouse API
+version that supports `parameters`. Use catalog table names and bind values
+with `?`. Replace the example table and columns with your own.
+
+```ts
+const sql = 'SELECT id, name FROM customers WHERE region = ? ORDER BY id';
+const page = await client.query.sql(sql, { parameters: ['West'], limit: 50 });
+console.log(page.rows, page.total_count, page.next_offset);
+```
+
+```python
+sql = "SELECT id, name FROM customers WHERE region = ? ORDER BY id"
+page = client.query.sql(sql, parameters=["West"], limit=50)
+print(page["rows"], page["total_count"], page["next_offset"])
+```
+
+Use `await client.query.sql(...)` with the asynchronous Python client. Both
+SDKs accept `instance_id` and `domain_id` to scope the catalog. By default the warehouse API executes the SQL. Set `execution` to
+`instance` to run an application query in that instance.
+
+- Bind up to 256 scalar values (strings, finite numbers, booleans or null).
+  Use trusted identifiers in the SQL text. Placeholders bind values only.
+- The default page has 100 rows and the maximum is 10,000. Pass `next_offset`
+  as `offset` until it is null. Use a unique sort order. Each page reruns
+  the query, so concurrent writes may shift rows between pages.
+- Partial, sampled, capped or inconsistent pages raise an exception.
+  Log the query ID when investigating failures.
+
+### Execute inside the instance
+
+An organization administrator can publish a query for one integration API
+token and one instance. Use the token ID for administration. Keep the token
+secret in a server-side secret store. Creating a grant replaces the entire
+policy for this token and instance.
+
+```ts
+await admin.query.grants({
+  operation: 'replace',
+  api_token_id,
+  instance_id,
+  policy: {
+    data_product_ids: [ordersProductId],
+    published: [{
+      name: 'customer-orders',
+      sql: 'SELECT id, amount FROM orders WHERE customer_id = ? ORDER BY id',
+      cache_seconds: 15,
+    }],
+    max_rows: 250,
+    requests_per_minute: 60,
+    timeout_ms: 15000,
+  },
+});
+
+const app = new LoxtepClient({
+  api_url,
+  instance_id,
+  auth: { type: 'api_token', token: process.env.LOXTEP_API_TOKEN! },
+});
+const page = await app.query.run('customer-orders', {
+  instance_id, parameters: [customerId], limit: 50,
+});
+```
+
+```python
+page = app.query.run("customer-orders", instance_id=instance_id,
+                     parameters=[customer_id], limit=50)
+```
+
+For ad hoc queries, include `allow_sql: true` in the replacement policy.
+This allows reading **all rows** of the listed products. Parameters in a
+published query are caller-controlled values, so a customer ID parameter
+does not provide row-level access control.
+
+```ts
+const scope = { instance_id, execution: 'instance' } as const;
+const rows = await app.table('orders', scope).select('id', 'amount')
+  .where('customer_id', customerId).orderBy('id').limit(50).execute();
+const totals = await app.query.sql(
+  'SELECT customer_id, SUM(amount) FROM orders GROUP BY customer_id ORDER BY customer_id',
+  scope,
+);
+```
+
+```python
+rows = (app.table("orders", execution="instance", instance_id=instance_id)
+        .select("id", "amount").where("customer_id", customer_id)
+        .order_by("id").limit(50).execute())
+```
+
+Use `admin.query.grants({ operation: 'get', api_token_id, instance_id })`
+to inspect the policy and `operation: 'revoke'` to remove it. Python accepts
+the same fields as keyword arguments. Instance execution requires a deployed
+query worker, an active integration token, and current-state managed S3 Tables
+without field restrictions. It never retries against the platform warehouse.
+Only published queries opt into caching. The receipt reports `cache` as
+`hit`, `miss`, or `disabled`. On a hit, the worker checks snapshot pointers
+before returning the cached page.
+
 ## Repository structure
 
 ```

@@ -1,3 +1,4 @@
+import { TableQuery } from './table-query.js';
 import type { DeployTokenExchangeResponse } from '../auth/deploy-token.js';
 import { createApiTokenSession } from '../auth/api-token-session.js';
 import type { AwsCredentialIdentity } from '@smithy/types';
@@ -72,7 +73,7 @@ import { createDefineFacade } from './define.js';
 import { createProductDefinitionApi } from './product-definition.js';
 import { createMeaningFacade } from './meaning.js';
 import { createReviewFacade } from './review.js';
-import { createQueryFacade } from './query.js';
+import { createQueryFacade, type SqlOptions } from './query.js';
 import { createObserveFacade } from './observe-facade.js';
 import { createContextFacade } from './context.js';
 import { createTeamFacade } from './team.js';
@@ -164,6 +165,11 @@ export class LoxtepClient {
 
   /** Approvals + improvements + CDLC + mining (MCP: loxtep_review). */
   readonly review: ReturnType<typeof createReviewFacade>;
+
+  /** Build a read-only query with bound equality filters. */
+  table(name: string, options: Omit<SqlOptions, 'parameters'> = {}): TableQuery {
+    return new TableQuery(this.query, name, options);
+  }
 
   /** Catalog, discovery, analytics query (MCP: loxtep_query). */
   readonly query: ReturnType<typeof createQueryFacade>;
@@ -387,6 +393,7 @@ export class LoxtepClient {
       mining: miningApi,
     });
     this.query = createQueryFacade({
+      http: this._http,
       catalog: catalogApi,
       discovery: discoveryApi,
       data_products: this._dataProductsApi,

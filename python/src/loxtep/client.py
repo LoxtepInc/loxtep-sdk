@@ -48,7 +48,7 @@ from .projects import AsyncProjectsApi, ProjectsApi
 from .proposals import AsyncProposalsApi, ProposalsApi
 from .quality import AsyncQualityApi, QualityApi
 from .quality_rules import AsyncQualityRulesApi, QualityRulesApi
-from .query import QueryFacade
+from .query import QueryFacade, TableQuery
 from .queues import AsyncQueuesApi, QueuesApi
 from .review import ReviewFacade
 from .rstreams import resolve_stream_config
@@ -260,6 +260,7 @@ class LoxtepClient:
         self.governance = GovernanceApi(self._http, organization_id=organization_id)
         self.entities = EntitiesApi(self._http)
         self.query = QueryFacade(
+            _post=lambda path, body: self._http.post(path, body),
             catalog=CatalogApi(self._http),
             discovery=DiscoveryApi(self._http),
             _query=data_products.query,
@@ -326,6 +327,9 @@ class LoxtepClient:
 
     def get_rate_limits(self) -> Optional[RateLimitInfo]:
         return self._http.get_last_rate_limit()
+
+    def table(self, name: str, **options: Any) -> TableQuery:
+        return TableQuery(self.query, name, options)
 
     def close(self) -> None:
         self._http.close()
@@ -447,6 +451,7 @@ class AsyncLoxtepClient:
         self.governance = AsyncGovernanceApi(self._http, organization_id=organization_id)
         self.entities = AsyncEntitiesApi(self._http)
         self.query = QueryFacade(
+            _post=lambda path, body: self._http.post(path, body),
             catalog=AsyncCatalogApi(self._http),
             discovery=AsyncDiscoveryApi(self._http),
             _query=data_products.query,
@@ -509,6 +514,9 @@ class AsyncLoxtepClient:
 
     def get_rate_limits(self) -> Optional[RateLimitInfo]:
         return self._http.get_last_rate_limit()
+
+    def table(self, name: str, **options: Any) -> TableQuery:
+        return TableQuery(self.query, name, options)
 
     async def aclose(self) -> None:
         await self._http.aclose()
