@@ -51,8 +51,9 @@ export interface QualityRuleSuggestionsApi {
   decide: (data_product_id: string, decision: QualityRuleSuggestionDecision) => Promise<unknown>;
 }
 
+/** In-service path. Platform resolution publishes `/dataproducts/dataproducts/{id}/quality/suggestions`. */
 function suggestionsPath(dataProductId: string): string {
-  return `/dataproducts/dataproducts/${encodeURIComponent(dataProductId)}/quality/suggestions`;
+  return `/dataproducts/${encodeURIComponent(dataProductId)}/quality/suggestions`;
 }
 
 function buildQueryString(params: Record<string, string | number | undefined>): string {
