@@ -334,10 +334,15 @@ export type {
 export type { ProposalsApi } from "./proposals.js";
 export type {
   SemanticBundle,
+  SemanticBundleArtifact,
+  SemanticBundleArtifactType,
+  SemanticArtifactEnvelope,
+  ExportedSemanticBundle,
   ImportSemanticBundleInput,
   SemanticBundleImportResult,
   ExportSemanticBundleQuery,
 } from "./bundles-types.js";
+export { assertSemanticBundle, semanticBundleFromExport } from "./bundles-types.js";
 export type { BundlesApi } from "./bundles.js";
 export type { PackagesApi } from "./packages.js";
 export type {

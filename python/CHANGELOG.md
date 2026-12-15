@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `bundles.import_` and `bundles.export_` require the ADR 0008 envelope (`organization_id`, `envelope.artifact_id`, `artifactType`, `payload`). A flat `artifact_id` / `artifact_type` artifact raises `ValueError` and is not posted (LoxtepInc/loxtep#5985).
 - Quality rule suggestion reads, requests, and decisions use the in-service path `/dataproducts/{id}/quality/suggestions`. Workspace and CLI clients resolve that to the deployed route `/dataproducts/dataproducts/{id}/quality/suggestions` (LoxtepInc/loxtep#5963).
 
 ## [0.12.7] — 2026-12-14
