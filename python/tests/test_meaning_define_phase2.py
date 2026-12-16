@@ -7,6 +7,31 @@ import pytest
 from loxtep import LoxtepClient
 from loxtep.errors import LoxtepError
 
+ORG = "11111111-1111-4111-8111-111111111111"
+
+
+def _thesaurus_bundle(artifact_id: str = "a1", term: str = "Customer") -> dict:
+    return {
+        "bundle_version": "1.0.0",
+        "organization_id": ORG,
+        "artifacts": [
+            {
+                "envelope": {
+                    "artifact_id": artifact_id,
+                    "organization_id": ORG,
+                    "version": "1.0.0",
+                },
+                "artifactType": "thesaurus_entry",
+                "payload": {
+                    "term": term,
+                    "canonical_key": term.lower(),
+                    "status": "approved",
+                    "scope": "global",
+                },
+            }
+        ],
+    }
+
 
 TERM = {
     "term_id": "t1",
@@ -303,9 +328,7 @@ def test_bundles_import_surfaces_skips_and_422():
                 ],
             },
         }
-        result = client.meaning.bundles.import_(
-            {"bundle": {"artifacts": [{"artifact_id": "a1", "artifact_type": "thesaurus_term"}]}}
-        )
+        result = client.meaning.bundles.import_({"bundle": _thesaurus_bundle()})
         assert result["skipped_count"] == 1
         assert result["partial"] is True
         assert mock_post.call_args[0][0] == "/semantic-layer/bundles/import"
@@ -329,15 +352,95 @@ def test_bundles_import_surfaces_skips_and_422():
                 "applied": [],
             },
         )
-        result = client.meaning.bundles.import_(
-            {"bundle": {"artifacts": [{"artifact_id": "x", "artifact_type": "ontology_concept"}]}}
-        )
+        result = client.meaning.bundles.import_({"bundle": _thesaurus_bundle("x", "Order")})
         assert result["partial"] is True
         assert result["status_code"] == 422
         assert result["errors"][0]["message"] == "skipped"
 
     with pytest.raises(ValueError, match="bundle is required"):
         client.meaning.bundles.import_({})
+    client.close()
+
+
+def test_bundles_dry_run_round_trip_refuses_flat_artifacts():
+    client = LoxtepClient(api_url="https://api.example.com")
+    with patch.object(client._http, "post", side_effect=RuntimeError("flat bundle must not be posted")):
+        with pytest.raises(ValueError, match="bundle.organization_id expected string"):
+            client.meaning.bundles.import_(
+                {
+                    "bundle": {
+                        "bundle_version": "1.0.0",
+                        "artifacts": [
+                            {
+                                "artifact_id": "term-customer",
+                                "artifact_type": "thesaurus_entry",
+                                "payload": {"term": "Customer", "canonical_key": "customer"},
+                            }
+                        ],
+                    },
+                    "dry_run": True,
+                    "activation": "stage",
+                }
+            )
+        with pytest.raises(ValueError, match=r"bundle.artifacts\[0\].envelope expected object"):
+            client.meaning.bundles.import_(
+                {
+                    "bundle": {
+                        "bundle_version": "1.0.0",
+                        "organization_id": ORG,
+                        "artifacts": [
+                            {
+                                "artifact_id": "term-customer",
+                                "artifact_type": "thesaurus_entry",
+                                "payload": {"term": "Customer", "canonical_key": "customer"},
+                            }
+                        ],
+                    },
+                    "dry_run": True,
+                    "activation": "stage",
+                }
+            )
+
+    from loxtep.bundles import semantic_bundle_from_export
+
+    exported = _thesaurus_bundle("term-customer", "Customer")
+    with patch.object(client._http, "get") as mock_get, patch.object(client._http, "post") as mock_post:
+        mock_get.return_value = {
+            "data": {
+                **exported,
+                "completeness": {
+                    "page_size": 2000,
+                    "truncated": False,
+                    "artifact_counts": {"thesaurus_entry": 1},
+                    "limits_hit": [],
+                },
+            }
+        }
+        mock_post.return_value = {
+            "data": {
+                "dry_run": True,
+                "activation": "stage",
+                "applied_count": 0,
+                "skipped_count": 0,
+                "errors": [],
+                "applied": [],
+                "loss_report": [],
+            }
+        }
+        downloaded = client.meaning.bundles.export_({"include_thesaurus": True})
+        bundle = semantic_bundle_from_export(downloaded)
+        assert bundle["organization_id"] == ORG
+        assert bundle["artifacts"][0]["artifactType"] == "thesaurus_entry"
+        assert "artifact_id" not in bundle["artifacts"][0]
+        result = client.meaning.bundles.import_(
+            {"bundle": bundle, "dry_run": True, "activation": "stage"}
+        )
+        assert result["dry_run"] is True
+        assert result["activation"] == "stage"
+        assert mock_post.call_args[0][0] == "/semantic-layer/bundles/import"
+        assert mock_post.call_args[0][1]["bundle"]["artifacts"][0]["envelope"]["artifact_id"] == (
+            "term-customer"
+        )
     client.close()
 
 

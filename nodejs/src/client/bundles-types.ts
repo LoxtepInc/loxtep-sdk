@@ -1,19 +1,83 @@
 /**
- * Semantic bundle import types (Phase 2 + Phase 0 error contract).
+ * Semantic bundle import/export types.
  * REST: POST /semantic-layer/bundles/import
+ *       GET  /semantic-layer/bundles/export
+ *
+ * The portable document is the ADR 0008 envelope. Each artifact is
+ * `{ envelope, artifactType, payload }`. `organization_id` is required on the
+ * bundle and on each envelope. Flat `artifact_id` / `artifact_type` fields are
+ * not part of this document.
  */
 
-export interface SemanticBundleArtifact {
+export const SEMANTIC_BUNDLE_ARTIFACT_TYPES = [
+  'canonical_schema',
+  'canonical_shape',
+  'lexicon_entry',
+  'thesaurus_entry',
+  'concept_scheme',
+  'ontology_concept',
+  'ontology_relationship',
+  'metric_definition',
+  'classification_policy',
+  'source_schema',
+  'canonical_mapping',
+  'semantic_attachment',
+] as const;
+
+export type SemanticBundleArtifactType = (typeof SEMANTIC_BUNDLE_ARTIFACT_TYPES)[number];
+
+const ARTIFACT_TYPE_SET: ReadonlySet<string> = new Set(SEMANTIC_BUNDLE_ARTIFACT_TYPES);
+
+const UUID_PATTERN =
+  /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$/;
+
+export interface SemanticArtifactEnvelope {
   artifact_id: string;
-  artifact_type: string;
-  [key: string]: unknown;
+  organization_id: string;
+  version?: string;
+  created_at?: string;
+  updated_at?: string;
+  published_at?: string;
+  created_by?: string;
+}
+
+export interface SemanticBundleArtifact {
+  envelope: SemanticArtifactEnvelope;
+  artifactType: SemanticBundleArtifactType;
+  payload: Record<string, unknown>;
+}
+
+export interface SemanticBundleProvenance {
+  origin: 'agent' | 'import' | 'induction' | 'person';
+  origin_source?: string;
+  origin_ref?: string;
+  exported_by?: string;
+  source_format?: string;
+  preset?: string;
 }
 
 export interface SemanticBundle {
-  bundle_id?: string;
-  bundle_version?: string;
+  bundle_version: '1.0.0';
+  organization_id: string;
+  domain_id?: string;
+  label?: string;
+  exported_at?: string;
+  meaning_status?: 'published';
+  provenance?: SemanticBundleProvenance;
   artifacts: SemanticBundleArtifact[];
-  [key: string]: unknown;
+}
+
+export interface SemanticBundleExportCompleteness {
+  page_size: number;
+  truncated: boolean;
+  artifact_counts: Record<string, number>;
+  limits_hit: string[];
+}
+
+/** Export response: the portable bundle plus optional archive metadata. */
+export interface ExportedSemanticBundle extends SemanticBundle {
+  completeness?: SemanticBundleExportCompleteness;
+  s3_archive?: { bucket: string; key: string; s3_uri: string };
 }
 
 export interface ImportSemanticBundleInput {
@@ -81,4 +145,126 @@ export interface ExportSemanticBundleQuery {
   include_mappings?: boolean;
   include_metrics?: boolean;
   include_policies?: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function requireUuid(value: unknown, path: string): string {
+  if (typeof value !== 'string') {
+    throw new Error(`${path} expected string`);
+  }
+  if (!UUID_PATTERN.test(value)) {
+    throw new Error(`${path} expected uuid`);
+  }
+  return value;
+}
+
+/**
+ * Reject a bundle that is not the ADR 0008 envelope.
+ * Does not rewrite flat `artifact_id` / `artifact_type` fields into an envelope.
+ */
+export function assertSemanticBundle(bundle: unknown): asserts bundle is SemanticBundle {
+  if (!isRecord(bundle)) {
+    throw new Error('bundle expected object');
+  }
+  if (bundle.bundle_version !== '1.0.0') {
+    throw new Error('bundle.bundle_version expected "1.0.0"');
+  }
+  requireUuid(bundle.organization_id, 'bundle.organization_id');
+  if (bundle.domain_id !== undefined) {
+    requireUuid(bundle.domain_id, 'bundle.domain_id');
+  }
+  if (bundle.meaning_status !== undefined && bundle.meaning_status !== 'published') {
+    throw new Error('bundle.meaning_status invalid option');
+  }
+  if (bundle.provenance !== undefined) {
+    if (!isRecord(bundle.provenance)) {
+      throw new Error('bundle.provenance expected object');
+    }
+    const origin = bundle.provenance.origin;
+    if (origin !== 'agent' && origin !== 'import' && origin !== 'induction' && origin !== 'person') {
+      throw new Error('bundle.provenance.origin invalid option');
+    }
+  }
+  if (!Array.isArray(bundle.artifacts) || bundle.artifacts.length === 0) {
+    throw new Error('bundle.artifacts expected non-empty array');
+  }
+  bundle.artifacts.forEach((artifact, index) => {
+    const prefix = `bundle.artifacts[${index}]`;
+    if (!isRecord(artifact)) {
+      throw new Error(`${prefix} expected object`);
+    }
+    if (!isRecord(artifact.envelope)) {
+      throw new Error(`${prefix}.envelope expected object`);
+    }
+    if (typeof artifact.envelope.artifact_id !== 'string' || artifact.envelope.artifact_id.length === 0) {
+      throw new Error(`${prefix}.envelope.artifact_id expected string`);
+    }
+    requireUuid(artifact.envelope.organization_id, `${prefix}.envelope.organization_id`);
+    if (
+      artifact.envelope.version !== undefined &&
+      (typeof artifact.envelope.version !== 'string' || artifact.envelope.version.length === 0)
+    ) {
+      throw new Error(`${prefix}.envelope.version expected string`);
+    }
+    if (typeof artifact.artifactType !== 'string' || !ARTIFACT_TYPE_SET.has(artifact.artifactType)) {
+      throw new Error(`${prefix}.artifactType invalid option`);
+    }
+    if (!isRecord(artifact.payload)) {
+      throw new Error(`${prefix}.payload expected object`);
+    }
+  });
+}
+
+/** Portable bundle from an export response. Drops completeness and s3_archive. */
+export function semanticBundleFromExport(exported: ExportedSemanticBundle): SemanticBundle {
+  const bundle: SemanticBundle = {
+    bundle_version: exported.bundle_version,
+    organization_id: exported.organization_id,
+    artifacts: exported.artifacts,
+  };
+  if (exported.domain_id !== undefined) bundle.domain_id = exported.domain_id;
+  if (exported.label !== undefined) bundle.label = exported.label;
+  if (exported.exported_at !== undefined) bundle.exported_at = exported.exported_at;
+  if (exported.meaning_status !== undefined) bundle.meaning_status = exported.meaning_status;
+  if (exported.provenance !== undefined) bundle.provenance = exported.provenance;
+  assertSemanticBundle(bundle);
+  return bundle;
+}
+
+/** Read a GET /bundles/export body. Throws when the portable bundle is absent or flat. */
+export function readExportedSemanticBundle(value: unknown): ExportedSemanticBundle {
+  assertSemanticBundle(value);
+  const bundle = semanticBundleFromExport(value as ExportedSemanticBundle);
+  const exported: ExportedSemanticBundle = { ...bundle };
+  if (!isRecord(value)) {
+    throw new Error('bundle expected object');
+  }
+  if (value.completeness !== undefined) {
+    if (!isRecord(value.completeness)) {
+      throw new Error('completeness expected object');
+    }
+    exported.completeness = value.completeness as unknown as SemanticBundleExportCompleteness;
+  }
+  if (value.s3_archive !== undefined) {
+    if (!isRecord(value.s3_archive)) {
+      throw new Error('s3_archive expected object');
+    }
+    const archive = value.s3_archive;
+    if (
+      typeof archive.bucket !== 'string' ||
+      typeof archive.key !== 'string' ||
+      typeof archive.s3_uri !== 'string'
+    ) {
+      throw new Error('s3_archive expected bucket, key, and s3_uri strings');
+    }
+    exported.s3_archive = {
+      bucket: archive.bucket,
+      key: archive.key,
+      s3_uri: archive.s3_uri,
+    };
+  }
+  return exported;
 }

@@ -14,8 +14,13 @@
 
 import { LoxtepError } from '../errors/base.js';
 import type { LoxtepHttpClient } from '../http/client.js';
+import {
+  assertSemanticBundle,
+  readExportedSemanticBundle,
+} from './bundles-types.js';
 import type {
   ExportSemanticBundleQuery,
+  ExportedSemanticBundle,
   ImportSemanticBundleInput,
   SemanticBundleImportResult,
 } from './bundles-types.js';
@@ -92,11 +97,12 @@ function tryResultFromError(err: LoxtepError): SemanticBundleImportResult | null
 
 export function createBundlesApi(http: LoxtepHttpClient): {
   import: (input: ImportSemanticBundleInput) => Promise<SemanticBundleImportResult>;
-  export: (query?: ExportSemanticBundleQuery) => Promise<Record<string, unknown>>;
+  export: (query?: ExportSemanticBundleQuery) => Promise<ExportedSemanticBundle>;
 } {
   return {
     async import(input: ImportSemanticBundleInput): Promise<SemanticBundleImportResult> {
       if (!input?.bundle) throw new Error('bundle is required');
+      assertSemanticBundle(input.bundle);
       const body = {
         bundle: input.bundle,
         dry_run: input.dry_run ?? false,
@@ -127,14 +133,14 @@ export function createBundlesApi(http: LoxtepHttpClient): {
         throw err;
       }
     },
-    async export(query: ExportSemanticBundleQuery = {}): Promise<Record<string, unknown>> {
+    async export(query: ExportSemanticBundleQuery = {}): Promise<ExportedSemanticBundle> {
       const qs = new URLSearchParams();
       for (const [k, v] of Object.entries(query)) {
         if (v !== undefined && v !== null) qs.set(k, String(v));
       }
       const path = `/semantic-layer/bundles/export${qs.toString() ? `?${qs}` : ''}`;
       const res = await http.get(path);
-      return unwrapData<Record<string, unknown>>(res);
+      return readExportedSemanticBundle(unwrapData<unknown>(res));
     },
   };
 }

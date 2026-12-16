@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- `SemanticBundle` and `SemanticBundleArtifact` match the ADR 0008 envelope (`organization_id`, `envelope.artifact_id`, `artifactType`, `payload`). Import and export reject a flat `artifact_id` / `artifact_type` artifact instead of posting it (LoxtepInc/loxtep#5985).
 - Quality rule suggestion reads, requests, and decisions use the in-service path `/dataproducts/{id}/quality/suggestions`. Workspace and CLI clients resolve that to the deployed route `/dataproducts/dataproducts/{id}/quality/suggestions` (LoxtepInc/loxtep#5963).
 
 ## [0.15.14] - 2026-12-14
