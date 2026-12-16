@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `resolve_canonical_key` calls `GET /graph/organizations/{organization_id}/thesaurus?resolve=`. One match returns that canonical key. No match returns null. Several matches throw `AmbiguousCanonicalKeyError` (`AMBIGUOUS_CANONICAL_KEY`) with `details.match_count` and `details.candidates`. A response that omits `terms`, contradicts `ambiguous`, or omits `canonical_key` or `term_id` throws `LoxtepError` (`THESAURUS_RESOLVE_RESPONSE_INVALID`). (LoxtepInc/loxtep#5990)
+
+### Added
+
+- `resolve_canonical_key_matches` returns `{ ambiguous, match_count, canonical_key, candidates }`. `canonical_key` is set only when `match_count` is 1.
+
 ### Fixed
 
 - `SemanticBundle` and `SemanticBundleArtifact` match the ADR 0008 envelope (`organization_id`, `envelope.artifact_id`, `artifactType`, `payload`). Import and export reject a flat `artifact_id` / `artifact_type` artifact instead of posting it (LoxtepInc/loxtep#5985).

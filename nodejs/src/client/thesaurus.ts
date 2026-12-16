@@ -10,8 +10,12 @@
  *   POST /graph/organizations/:organization_id/thesaurus/synonyms
  */
 
+import { AmbiguousCanonicalKeyError } from '../errors/ambiguous-canonical-key.js';
+import { LoxtepError } from '../errors/base.js';
 import type { LoxtepHttpClient } from '../http/client.js';
 import type {
+  CanonicalKeyCandidate,
+  CanonicalKeyResolution,
   CreateEnterpriseOverrideInput,
   CreateThesaurusTermInput,
   DeleteThesaurusTermResult,
@@ -38,6 +42,84 @@ function thesaurusBase(org: string): string {
   return `/graph/organizations/${encodeURIComponent(org)}/thesaurus`;
 }
 
+function invalidResolve(message: string): never {
+  throw new LoxtepError(message, { code: 'THESAURUS_RESOLVE_RESPONSE_INVALID' });
+}
+
+function readCandidate(term: unknown, index: number): CanonicalKeyCandidate {
+  if (!term || typeof term !== 'object') {
+    invalidResolve(`thesaurus resolve term ${index} is not an object`);
+  }
+  const row = term as Record<string, unknown>;
+  if (typeof row.canonical_key !== 'string' || row.canonical_key.length === 0) {
+    invalidResolve(`thesaurus resolve term ${index} is missing canonical_key`);
+  }
+  if (typeof row.term_id !== 'string' || row.term_id.length === 0) {
+    invalidResolve(`thesaurus resolve term ${index} is missing term_id`);
+  }
+  if (row.term_uri != null && typeof row.term_uri !== 'string') {
+    invalidResolve(`thesaurus resolve term ${index} term_uri is not a string`);
+  }
+  if (row.precedence != null && typeof row.precedence !== 'number') {
+    invalidResolve(`thesaurus resolve term ${index} precedence is not a number`);
+  }
+  return {
+    canonical_key: row.canonical_key,
+    term_id: row.term_id,
+    term_uri: typeof row.term_uri === 'string' ? row.term_uri : null,
+    precedence: typeof row.precedence === 'number' ? row.precedence : null,
+  };
+}
+
+/**
+ * Server resolution for one alias.
+ * One match sets `canonical_key`. Several matches set `ambiguous` and leave
+ * `canonical_key` null. A missing or contradictory body throws.
+ */
+async function resolveCanonicalKeyMatches(
+  http: LoxtepHttpClient,
+  organization_id: string | undefined,
+  key_or_alias: string,
+  orgId?: string
+): Promise<CanonicalKeyResolution> {
+  if (typeof key_or_alias !== 'string' || key_or_alias.length === 0) {
+    throw new Error('key_or_alias is required');
+  }
+  const org = requireOrg(organization_id, orgId);
+  const res = await http.get(
+    `${thesaurusBase(org)}?resolve=${encodeURIComponent(key_or_alias)}`
+  );
+  const data = (res as { data?: unknown } | null | undefined)?.data;
+  if (!data || typeof data !== 'object') {
+    invalidResolve('thesaurus resolve response missing data');
+  }
+  const body = data as { terms?: unknown; ambiguous?: unknown };
+  if (!Array.isArray(body.terms)) {
+    invalidResolve('thesaurus resolve response missing terms');
+  }
+  if (body.ambiguous !== undefined && typeof body.ambiguous !== 'boolean') {
+    invalidResolve('thesaurus resolve response ambiguous is not a boolean');
+  }
+  if (body.ambiguous === false && body.terms.length > 1) {
+    invalidResolve(
+      'thesaurus resolve response says unambiguous but returned multiple terms'
+    );
+  }
+  if (body.ambiguous === true && body.terms.length < 2) {
+    invalidResolve(
+      'thesaurus resolve response says ambiguous but returned fewer than two terms'
+    );
+  }
+  const candidates = body.terms.map((term, index) => readCandidate(term, index));
+  const ambiguous = candidates.length > 1;
+  return {
+    ambiguous,
+    match_count: candidates.length,
+    canonical_key: candidates.length === 1 ? candidates[0].canonical_key : null,
+    candidates,
+  };
+}
+
 async function fetchTerms(
   http: LoxtepHttpClient,
   organization_id: string
@@ -60,6 +142,10 @@ export function createThesaurusApi(
     input: CreateEnterpriseOverrideInput
   ) => Promise<ThesaurusTerm>;
   resolve_canonical_key: (key_or_alias: string, orgId?: string) => Promise<string | null>;
+  resolve_canonical_key_matches: (
+    key_or_alias: string,
+    orgId?: string
+  ) => Promise<CanonicalKeyResolution>;
   append_synonym: (
     canonical_key: string,
     alias_path: string,
@@ -170,16 +256,36 @@ export function createThesaurusApi(
       return unwrapData<ThesaurusTerm>(res);
     },
 
+    /**
+     * One canonical key for `key_or_alias`, or null when nothing matches.
+     * Several matches throw `AmbiguousCanonicalKeyError`. Read those candidates
+     * with `resolve_canonical_key_matches`.
+     */
     async resolve_canonical_key(key_or_alias: string, orgId?: string): Promise<string | null> {
-      const org = requireOrg(organization_id, orgId);
-      const terms = await fetchTerms(http, org);
-      const k = key_or_alias.toLowerCase();
-      for (const term of terms) {
-        if (term.canonical_key.toLowerCase() === k) return term.canonical_key;
-        const paths = (term.aliases ?? []).map(a => (a.path ?? '').toLowerCase());
-        if (paths.includes(k)) return term.canonical_key;
+      const resolution = await resolveCanonicalKeyMatches(
+        http,
+        organization_id,
+        key_or_alias,
+        orgId
+      );
+      if (resolution.ambiguous) {
+        throw new AmbiguousCanonicalKeyError(
+          `Ambiguous: ${resolution.match_count} thesaurus terms match "${key_or_alias}".`,
+          {
+            key_or_alias,
+            match_count: resolution.match_count,
+            candidates: resolution.candidates,
+          }
+        );
       }
-      return null;
+      return resolution.canonical_key;
+    },
+
+    async resolve_canonical_key_matches(
+      key_or_alias: string,
+      orgId?: string
+    ): Promise<CanonicalKeyResolution> {
+      return resolveCanonicalKeyMatches(http, organization_id, key_or_alias, orgId);
     },
 
     async append_synonym(

@@ -54,6 +54,7 @@ def test_nested_phase2_methods_exist():
         "sync_vocabulary",
         "create_enterprise_override",
         "resolve_canonical_key",
+        "resolve_canonical_key_matches",
         "append_synonym",
     ):
         assert hasattr(client.meaning.thesaurus, m), m
