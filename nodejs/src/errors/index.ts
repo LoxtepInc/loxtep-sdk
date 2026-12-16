@@ -12,6 +12,7 @@ export {
   sessionExpiredError,
 } from './auth.js';
 export { NotFoundError, ConflictError } from './resource.js';
+export { AmbiguousCanonicalKeyError } from './ambiguous-canonical-key.js';
 export { ValidationError, DefinitionValidationError } from './validation.js';
 /** Alias for DefinitionValidationError (backend: schema → customer term: definition). */
 export { DefinitionValidationError as SchemaValidationError } from './validation.js';

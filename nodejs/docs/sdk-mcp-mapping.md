@@ -97,7 +97,8 @@ MCP `loxtep_meaning` thesaurus ops map to `client.meaning.thesaurus`:
 | `delete_term` | `.delete_term(term_id)` |
 | `sync_vocabulary` | `.sync_vocabulary({ domain, terms, mode, dry_run? })` |
 | `create_enterprise_override` | `.create_enterprise_override({ canonical_key, enterprise_definition, divergence_reason, … })` |
-| `resolve_canonical_key` | `.resolve_canonical_key(key_or_alias)` (resolved client-side over `list_terms`) |
+| `resolve_canonical_key` | `.resolve_canonical_key(key_or_alias)` calls `GET /graph/organizations/{organization_id}/thesaurus?resolve=`. One match returns that `canonical_key`. No match returns `null`. Several matches throw `AmbiguousCanonicalKeyError` (`AMBIGUOUS_CANONICAL_KEY`) with `details.match_count` and `details.candidates`. |
+| cardinality (SDK) | `.resolve_canonical_key_matches(key_or_alias)` returns `{ ambiguous, match_count, canonical_key, candidates }`. `canonical_key` is set only when `match_count` is 1. A body that omits `terms`, contradicts `ambiguous`, or omits `canonical_key` or `term_id` throws `LoxtepError` (`THESAURUS_RESOLVE_RESPONSE_INVALID`). |
 | append synonym (SDK) | `.append_synonym(canonical_key, alias_path, …)` |
 
 MCP-only (no SDK yet): `list_enterprise_overrides`, `resolve_semantic_gap`,

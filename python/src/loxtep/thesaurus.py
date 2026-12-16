@@ -2,7 +2,7 @@
 Thesaurus API (LOX-1476 + Phase 2 meaning parity).
 list_terms / get_term / create_term / update_term / delete_term /
 sync_vocabulary / create_enterprise_override / resolve_canonical_key /
-append_synonym.
+resolve_canonical_key_matches / append_synonym.
 
 Backend:
   GET|POST /graph/organizations/:organization_id/thesaurus
@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Optional
 from urllib.parse import quote
 
+from .errors import AmbiguousCanonicalKeyError, LoxtepError
 from .http_client import AsyncLoxtepHttpClient, LoxtepHttpClient
 
 
@@ -29,16 +30,81 @@ def _terms(res: Any) -> list[dict[str, Any]]:
     return terms if isinstance(terms, list) else []
 
 
-def _match_canonical_key(terms: list[dict[str, Any]], key_or_alias: str) -> Optional[str]:
-    k = key_or_alias.lower()
-    for term in terms:
-        canonical = str(term.get("canonical_key", ""))
-        if canonical.lower() == k:
-            return canonical
-        for alias in term.get("aliases", []) or []:
-            if str(alias.get("path", "")).lower() == k:
-                return canonical
-    return None
+_ABSENT = object()
+
+
+def _invalid_resolve(message: str) -> None:
+    raise LoxtepError(message, code="THESAURUS_RESOLVE_RESPONSE_INVALID")
+
+
+def _read_candidate(term: Any, index: int) -> dict[str, Any]:
+    if not isinstance(term, dict):
+        _invalid_resolve(f"thesaurus resolve term {index} is not an object")
+    canonical_key = term.get("canonical_key")
+    term_id = term.get("term_id")
+    if not isinstance(canonical_key, str) or canonical_key == "":
+        _invalid_resolve(f"thesaurus resolve term {index} is missing canonical_key")
+    if not isinstance(term_id, str) or term_id == "":
+        _invalid_resolve(f"thesaurus resolve term {index} is missing term_id")
+    if "term_uri" in term and term["term_uri"] is not None and not isinstance(term["term_uri"], str):
+        _invalid_resolve(f"thesaurus resolve term {index} term_uri is not a string")
+    precedence = term["precedence"] if "precedence" in term else None
+    if precedence is not None and (isinstance(precedence, bool) or not isinstance(precedence, (int, float))):
+        _invalid_resolve(f"thesaurus resolve term {index} precedence is not a number")
+    term_uri = term.get("term_uri")
+    return {
+        "canonical_key": canonical_key,
+        "term_id": term_id,
+        "term_uri": term_uri if isinstance(term_uri, str) else None,
+        "precedence": precedence,
+    }
+
+
+def _resolution_from_body(res: Any) -> dict[str, Any]:
+    data = res.get("data") if isinstance(res, dict) else None
+    if not isinstance(data, dict):
+        _invalid_resolve("thesaurus resolve response missing data")
+    terms = data.get("terms", _ABSENT)
+    if not isinstance(terms, list):
+        _invalid_resolve("thesaurus resolve response missing terms")
+    flag = data.get("ambiguous", _ABSENT)
+    if flag is not _ABSENT and not isinstance(flag, bool):
+        _invalid_resolve("thesaurus resolve response ambiguous is not a boolean")
+    if flag is False and len(terms) > 1:
+        _invalid_resolve("thesaurus resolve response says unambiguous but returned multiple terms")
+    if flag is True and len(terms) < 2:
+        _invalid_resolve("thesaurus resolve response says ambiguous but returned fewer than two terms")
+    candidates = [_read_candidate(term, index) for index, term in enumerate(terms)]
+    count = len(candidates)
+    return {
+        "ambiguous": count > 1,
+        "match_count": count,
+        "canonical_key": candidates[0]["canonical_key"] if count == 1 else None,
+        "candidates": candidates,
+    }
+
+
+def _require_resolve_key(key_or_alias: str) -> None:
+    if not isinstance(key_or_alias, str) or key_or_alias == "":
+        raise ValueError("key_or_alias is required")
+
+
+def _resolve_url(org: str, key_or_alias: str) -> str:
+    return f"{_thesaurus_base(org)}?resolve={quote(key_or_alias, safe='')}"
+
+
+def _raise_if_ambiguous(key_or_alias: str, resolution: dict[str, Any]) -> Optional[str]:
+    if resolution["ambiguous"]:
+        count = resolution["match_count"]
+        raise AmbiguousCanonicalKeyError(
+            f'Ambiguous: {count} thesaurus terms match "{key_or_alias}".',
+            {
+                "key_or_alias": key_or_alias,
+                "match_count": count,
+                "candidates": resolution["candidates"],
+            },
+        )
+    return resolution["canonical_key"]
 
 
 def _thesaurus_base(org: str) -> str:
@@ -167,7 +233,12 @@ class ThesaurusApi:
         return _unwrap(res)
 
     def resolve_canonical_key(self, key_or_alias: str, org_id: Optional[str] = None) -> Optional[str]:
-        return _match_canonical_key(self.list_terms(org_id), key_or_alias)
+        return _raise_if_ambiguous(key_or_alias, self.resolve_canonical_key_matches(key_or_alias, org_id))
+
+    def resolve_canonical_key_matches(self, key_or_alias: str, org_id: Optional[str] = None) -> dict[str, Any]:
+        _require_resolve_key(key_or_alias)
+        org = self._resolve_org(org_id)
+        return _resolution_from_body(self._http.get(_resolve_url(org, key_or_alias)))
 
     def append_synonym(
         self,
@@ -259,7 +330,15 @@ class AsyncThesaurusApi:
     async def resolve_canonical_key(
         self, key_or_alias: str, org_id: Optional[str] = None
     ) -> Optional[str]:
-        return _match_canonical_key(await self.list_terms(org_id), key_or_alias)
+        resolution = await self.resolve_canonical_key_matches(key_or_alias, org_id)
+        return _raise_if_ambiguous(key_or_alias, resolution)
+
+    async def resolve_canonical_key_matches(
+        self, key_or_alias: str, org_id: Optional[str] = None
+    ) -> dict[str, Any]:
+        _require_resolve_key(key_or_alias)
+        org = self._resolve_org(org_id)
+        return _resolution_from_body(await self._http.get(_resolve_url(org, key_or_alias)))
 
     async def append_synonym(
         self,

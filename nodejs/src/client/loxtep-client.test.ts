@@ -144,6 +144,7 @@ describe('LoxtepClient', () => {
     expect(typeof thesaurus.sync_vocabulary).toBe('function');
     expect(typeof thesaurus.create_enterprise_override).toBe('function');
     expect(typeof thesaurus.resolve_canonical_key).toBe('function');
+    expect(typeof thesaurus.resolve_canonical_key_matches).toBe('function');
 
     const ontology = (client.meaning as Record<string, unknown>).ontology as Record<string, unknown>;
     expect(typeof ontology.list_concepts).toBe('function');

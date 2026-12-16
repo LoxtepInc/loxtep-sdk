@@ -187,7 +187,7 @@ Grouped by customer area; kind labels: **Resource** (full CRUD), **Reference**
 | **define.quality_rules.suggestions** | Async review | `request`, `get`, `decide` (suggested rules; accept creates the rule, optional `overrides`) |
 | **query.catalog** | Reference | `search` |
 | **query.discovery** | Reference | `search`, `get_evidence`, `get_lineage_impact`, `get_governance_flags`, `run` |
-| **meaning.thesaurus** | Resource | `list_terms`, `get_term`, `create_term`, `update_term`, `delete_term`, `sync_vocabulary`, `create_enterprise_override`, `resolve_canonical_key`, `append_synonym` |
+| **meaning.thesaurus** | Resource | `list_terms`, `get_term`, `create_term`, `update_term`, `delete_term`, `sync_vocabulary`, `create_enterprise_override`, `resolve_canonical_key`, `resolve_canonical_key_matches`, `append_synonym` |
 | **define.shapes** | Resource | `create`, `list`, `get`, `apply`, `align` (domain canonical schemas) |
 | **meaning.proposals** | Resource | `list`, `accept`, `reject`, `accept_batch`, `reject_batch` |
 | **meaning.bundles** | Resource | `import_` (Node: `.import`) |
@@ -344,7 +344,8 @@ Canonical correlation keys + aliases (`client.meaning.thesaurus`).
 | `delete_term(term_id, org_id=None)` | Delete a term; returns `{ term, warnings? }` |
 | `sync_vocabulary(input)` | Sync domain vocabulary (`domain`, `terms`, `mode`, `dry_run?`) |
 | `create_enterprise_override(input)` | Create an enterprise override term |
-| `resolve_canonical_key(key_or_alias, org_id=None)` | Resolve a key/alias to its canonical key (client-side match) |
+| `resolve_canonical_key(key_or_alias, org_id=None)` | One canonical key from `GET .../thesaurus?resolve=`, or `None` when nothing matches. Several matches raise `AmbiguousCanonicalKeyError` (`AMBIGUOUS_CANONICAL_KEY`) with `details.match_count` and `details.candidates`. |
+| `resolve_canonical_key_matches(key_or_alias, org_id=None)` | `{ ambiguous, match_count, canonical_key, candidates }`. `canonical_key` is set only when `match_count` is 1. A body that omits `terms`, contradicts `ambiguous`, or omits `canonical_key` or `term_id` raises `LoxtepError` (`THESAURUS_RESOLVE_RESPONSE_INVALID`). |
 | `append_synonym(canonical_key, alias_path, *, system, precedence, org_id)` | Append a synonym/alias to a canonical key |
 
 ### `client.define.shapes`
