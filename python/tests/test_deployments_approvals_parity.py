@@ -173,6 +173,89 @@ def test_build_project_workspace_status_deployed():
     assert status["cloud"]["github"]["state"] == "linked"
 
 
+def test_build_project_workspace_status_scopes_attached_instance():
+    stage_id = "inst-stage"
+    prod_id = "inst-prod"
+    cloud = {
+        "project_id": "proj-1",
+        "name": "Demo",
+        "github_repo_url": "https://github.com/acme/demo",
+        "github_last_sync_at": "2026-08-03T00:00:00Z",
+    }
+    local = {
+        "project_id": "proj-1",
+        "path": "/tmp/p",
+        "instance_id": stage_id,
+        "api_url": "https://api.example.com",
+        "instance_environment_key": "stage",
+    }
+    stage = _deployment(
+        deployment_id="dep-stage",
+        instance_id=stage_id,
+        status="deployed",
+        updated_at="2026-08-04T12:00:00Z",
+    )
+    prod = _deployment(
+        deployment_id="dep-prod",
+        instance_id=prod_id,
+        status="deployed",
+        updated_at="2026-08-10T12:00:00Z",
+    )
+    scoped = build_project_workspace_status(
+        {
+            "population_depth": "status",
+            "local": local,
+            "cloud": cloud,
+            "deployments": [prod, stage],
+            "local_git_dirty": False,
+            "now_ms": 1_725_000_000_000,
+        }
+    )
+    assert scoped["deployed"]["instance_id"] == stage_id
+    assert scoped["deployed"]["deployment_id"] == "dep-stage"
+    assert scoped["deployed"]["state"] == "deployed"
+    assert scoped["unpublished"]["cloud_to_deployed"]["dirty"] is False
+
+    other_only = build_project_workspace_status(
+        {
+            "population_depth": "status",
+            "local": local,
+            "cloud": cloud,
+            "deployments": [prod],
+            "local_git_dirty": False,
+            "now_ms": 1_725_000_000_000,
+        }
+    )
+    assert other_only["deployed"]["instance_id"] == stage_id
+    assert other_only["deployed"]["deployment_id"] is None
+    assert other_only["deployed"]["state"] == "unknown"
+    assert other_only["unpublished"]["cloud_to_deployed"]["dirty"] is None
+    assert (
+        other_only["unpublished"]["cloud_to_deployed"]["summary"]
+        != "Deployed matches known cloud revision"
+    )
+
+    unlabeled = _deployment(
+        deployment_id="dep-unlabeled",
+        instance_id="",
+        status="deployed",
+        updated_at="2026-08-10T12:00:00Z",
+    )
+    unlabeled_only = build_project_workspace_status(
+        {
+            "population_depth": "status",
+            "local": local,
+            "cloud": cloud,
+            "deployments": [unlabeled],
+            "local_git_dirty": False,
+            "now_ms": 1_725_000_000_000,
+        }
+    )
+    assert unlabeled_only["deployed"]["state"] == "unknown"
+    assert unlabeled_only["deployed"]["deployment_id"] is None
+    assert unlabeled_only["unpublished"]["cloud_to_deployed"]["dirty"] is None
+
+
 def test_derive_next_action_and_github_helpers():
     assert github_state_from_project({"github_repo_name": "x"}) == "linked"
     assert github_state_from_project({}) == "unbound"

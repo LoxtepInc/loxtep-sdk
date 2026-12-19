@@ -98,6 +98,92 @@ describe('buildProjectWorkspaceStatus', () => {
     expect(formatProjectWorkspaceStatusLines(stale).join('\n')).toContain('stale');
   });
 
+  it('scopes a two-instance deployment summary to the attached instance', () => {
+    const stageId = INSTANCE_ID;
+    const prodId = '55555555-5555-4555-8555-555555555555';
+    const stageDeploymentId = '44444444-4444-4444-4444-444444444444';
+    const prodDeploymentId = '66666666-6666-4666-8666-666666666666';
+    const local = {
+      ...sampleLocal(),
+      instance_id: stageId,
+      instance_environment_key: 'stage',
+    };
+    const cloud = sampleProject({
+      github_last_sync_at: '2026-08-03T00:00:00.000Z',
+    });
+    const stageDeployed: Deployment = {
+      deployment_id: stageDeploymentId,
+      project_id: PROJECT_ID,
+      instance_id: stageId,
+      name: 'stage',
+      status: 'deployed',
+      created_at: '2026-08-04T00:00:00.000Z',
+      updated_at: '2026-08-04T12:00:00.000Z',
+    };
+    const prodDeployed: Deployment = {
+      deployment_id: prodDeploymentId,
+      project_id: PROJECT_ID,
+      instance_id: prodId,
+      name: 'production',
+      status: 'deployed',
+      created_at: '2026-08-10T00:00:00.000Z',
+      updated_at: '2026-08-10T12:00:00.000Z',
+    };
+
+    const scoped = buildProjectWorkspaceStatus({
+      population_depth: 'status',
+      local,
+      cloud,
+      deployments: [prodDeployed, stageDeployed],
+      local_git_dirty: false,
+      now_ms: Date.parse('2026-08-11T00:00:00.000Z'),
+    });
+    expect(scoped.local.instance_id).toBe(stageId);
+    expect(scoped.local.instance_environment_key).toBe('stage');
+    expect(scoped.deployed.instance_id).toBe(stageId);
+    expect(scoped.deployed.deployment_id).toBe(stageDeploymentId);
+    expect(scoped.deployed.state).toBe('deployed');
+    expect(scoped.unpublished.cloud_to_deployed.dirty).toBe(false);
+    expect(scoped.unpublished.cloud_to_deployed.summary).toBe(
+      'Deployed matches known cloud revision'
+    );
+
+    const otherInstanceOnly = buildProjectWorkspaceStatus({
+      population_depth: 'status',
+      local,
+      cloud,
+      deployments: [prodDeployed],
+      local_git_dirty: false,
+      now_ms: Date.parse('2026-08-11T00:00:00.000Z'),
+    });
+    expect(otherInstanceOnly.deployed.instance_id).toBe(stageId);
+    expect(otherInstanceOnly.deployed.deployment_id).toBeNull();
+    expect(otherInstanceOnly.deployed.state).toBe('unknown');
+    expect(otherInstanceOnly.unpublished.cloud_to_deployed.dirty).toBeNull();
+    expect(otherInstanceOnly.unpublished.cloud_to_deployed.summary).not.toBe(
+      'Deployed matches known cloud revision'
+    );
+
+    const unlabeled = {
+      ...prodDeployed,
+      instance_id: '',
+    } as Deployment;
+    const unlabeledOnly = buildProjectWorkspaceStatus({
+      population_depth: 'status',
+      local,
+      cloud,
+      deployments: [unlabeled],
+      local_git_dirty: false,
+      now_ms: Date.parse('2026-08-11T00:00:00.000Z'),
+    });
+    expect(unlabeledOnly.deployed.state).toBe('unknown');
+    expect(unlabeledOnly.deployed.deployment_id).toBeNull();
+    expect(unlabeledOnly.unpublished.cloud_to_deployed.dirty).toBeNull();
+    expect(unlabeledOnly.unpublished.cloud_to_deployed.summary).not.toBe(
+      'Deployed matches known cloud revision'
+    );
+  });
+
   it('prefers push when local→cloud is dirty even if never deployed', () => {
     const status = buildProjectWorkspaceStatus({
       population_depth: 'status',

@@ -116,6 +116,34 @@ describe('runStatusCommand / runStatus (mock client)', () => {
     }
   });
 
+  it('lists deployments for the attached instance', async () => {
+    const harness = await createLocalProjectHarness();
+    const urls: string[] = [];
+    const inner = harness.fetchFn;
+    const fetch_fn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      urls.push(url);
+      return inner(input, init);
+    }) as typeof fetch;
+    try {
+      const result = await runStatusCommand({
+        cwd: harness.projectDir,
+        ...harness.cliOptions,
+        fetch_fn,
+        json: true,
+      });
+      expect(result.exitCode).toBe(0);
+      const listUrl = urls.find(url => /\/workflows\/deployments\?/.test(url));
+      expect(listUrl).toBeDefined();
+      const parsed = new URL(listUrl!);
+      expect(parsed.searchParams.get('instance_id')).toBe(MOCK_IDS.instance_id);
+      expect(parsed.searchParams.get('project_id')).toBe(MOCK_IDS.project_id);
+    } finally {
+      await harness.destroy();
+    }
+  });
+
   it('emits JSON status payload with --json', async () => {
     const harness = await createLocalProjectHarness();
     try {

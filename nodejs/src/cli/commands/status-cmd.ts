@@ -113,6 +113,7 @@ export async function runStatusCommand(options: StatusCmdOptions = {}): Promise<
   try {
     const listed = await client.workspace.deployments.list({
       project_id: local.project_id,
+      ...(local.instance_id ? { instance_id: local.instance_id } : {}),
       page_size: 20,
       sort_by: 'updated_at',
       sort_order: 'desc',
