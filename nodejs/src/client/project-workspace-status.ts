@@ -100,6 +100,61 @@ function ageSeconds(iso: string | null, nowMs: number): number | null {
   return Math.max(0, Math.floor((nowMs - t) / 1000));
 }
 
+const ATTACHED_PARITY_UNKNOWN = 'Attached instance deployment parity is unknown';
+
+function deploymentInstanceId(deployment: Deployment): string | null {
+  const raw = deployment.instance_id;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Keep rows whose instance_id equals the attachment.
+ * A blank instance_id does not count. If every row is some other instance, parity is unknown.
+ */
+function deploymentsForAttachedInstance(
+  deployments: Deployment[],
+  attachedInstanceId: string
+): { scoped: Deployment[] } | { unknown: true } {
+  const scoped: Deployment[] = [];
+  let sawUnscoped = false;
+  for (const deployment of deployments) {
+    const instanceId = deploymentInstanceId(deployment);
+    if (instanceId === attachedInstanceId) {
+      scoped.push(deployment);
+    } else {
+      sawUnscoped = true;
+    }
+  }
+  if (scoped.length === 0 && sawUnscoped) return { unknown: true };
+  return { scoped };
+}
+
+function unknownAttachedParity(attachedInstanceId: string): {
+  presence: 'unknown';
+  state: 'unknown';
+  instance_id: string;
+  deployment_id: null;
+  deployment_status: null;
+  last_deployed_at: null;
+  age_seconds: null;
+  cloud_to_deployed_dirty: null;
+  cloud_to_deployed_summary: string;
+} {
+  return {
+    presence: 'unknown',
+    state: 'unknown',
+    instance_id: attachedInstanceId,
+    deployment_id: null,
+    deployment_status: null,
+    last_deployed_at: null,
+    age_seconds: null,
+    cloud_to_deployed_dirty: null,
+    cloud_to_deployed_summary: ATTACHED_PARITY_UNKNOWN,
+  };
+}
+
 function resolveDeployedLayer(input: {
   deployments: Deployment[] | null | undefined;
   deployments_unavailable: boolean;
@@ -145,7 +200,17 @@ function resolveDeployedLayer(input: {
     };
   }
 
-  const latest = pickLatestDeployment(input.deployments);
+  let candidates = input.deployments;
+  if (input.attached_instance_id) {
+    const selected = deploymentsForAttachedInstance(
+      input.deployments,
+      input.attached_instance_id
+    );
+    if ('unknown' in selected) return unknownAttachedParity(input.attached_instance_id);
+    candidates = selected.scoped;
+  }
+
+  const latest = pickLatestDeployment(candidates);
   if (!latest || latest.status !== 'deployed') {
     const pending = latest && latest.status !== 'deployed' ? latest : null;
     return {
@@ -173,7 +238,7 @@ function resolveDeployedLayer(input: {
   return {
     presence: 'present',
     state: stale ? 'stale' : 'deployed',
-    instance_id: latest.instance_id ?? input.attached_instance_id,
+    instance_id: input.attached_instance_id ?? deploymentInstanceId(latest),
     deployment_id: latest.deployment_id,
     deployment_status: latest.status,
     last_deployed_at,

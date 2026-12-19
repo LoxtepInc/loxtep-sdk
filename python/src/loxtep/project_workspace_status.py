@@ -77,6 +77,52 @@ def _parse_ms(iso: Optional[str]) -> Optional[float]:
         return None
 
 
+ATTACHED_PARITY_UNKNOWN = "Attached instance deployment parity is unknown"
+
+
+def _deployment_instance_id(deployment: dict[str, Any]) -> Optional[str]:
+    raw = deployment.get("instance_id")
+    if not isinstance(raw, str):
+        return None
+    trimmed = raw.strip()
+    return trimmed or None
+
+
+def _deployments_for_attached_instance(
+    deployments: list[dict[str, Any]], attached_instance_id: str
+) -> Optional[list[dict[str, Any]]]:
+    """Rows whose instance_id equals the attachment.
+
+    A blank instance_id does not count. None means every row is some other
+    instance, so attached-instance parity is unknown.
+    """
+    scoped: list[dict[str, Any]] = []
+    saw_unscoped = False
+    for deployment in deployments:
+        instance_id = _deployment_instance_id(deployment)
+        if instance_id == attached_instance_id:
+            scoped.append(deployment)
+        else:
+            saw_unscoped = True
+    if not scoped and saw_unscoped:
+        return None
+    return scoped
+
+
+def _unknown_attached_parity(attached_instance_id: str) -> dict[str, Any]:
+    return {
+        "presence": "unknown",
+        "state": "unknown",
+        "instance_id": attached_instance_id,
+        "deployment_id": None,
+        "deployment_status": None,
+        "last_deployed_at": None,
+        "age_seconds": None,
+        "cloud_to_deployed_dirty": None,
+        "cloud_to_deployed_summary": ATTACHED_PARITY_UNKNOWN,
+    }
+
+
 def resolve_deployed_layer(
     *,
     deployments: Optional[list[dict[str, Any]]],
@@ -110,7 +156,14 @@ def resolve_deployed_layer(
             "cloud_to_deployed_summary": None,
         }
 
-    latest = pick_latest_deployment(deployments)
+    candidates = deployments
+    if attached_instance_id:
+        selected = _deployments_for_attached_instance(deployments, attached_instance_id)
+        if selected is None:
+            return _unknown_attached_parity(attached_instance_id)
+        candidates = selected
+
+    latest = pick_latest_deployment(candidates)
     if not latest or latest.get("status") != "deployed":
         pending = latest if latest and latest.get("status") != "deployed" else None
         return {
@@ -134,7 +187,7 @@ def resolve_deployed_layer(
     return {
         "presence": "present",
         "state": "stale" if stale else "deployed",
-        "instance_id": latest.get("instance_id") or attached_instance_id,
+        "instance_id": attached_instance_id or _deployment_instance_id(latest),
         "deployment_id": latest.get("deployment_id"),
         "deployment_status": latest.get("status"),
         "last_deployed_at": last_deployed_at,
