@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.9] — 2026-12-19
+
+### Fixed
+
+- `loxtep status` lists deployments for the attached instance. Rows for another instance, and rows with a blank instance, are left out. Parity is unknown when none of the rows match the attached instance.
+
 ## [0.12.8] — 2026-12-15
 
 ### Changed
