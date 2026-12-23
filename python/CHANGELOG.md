@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `SchemaField.pii_classification` may be `public`, `internal`, `confidential`, `restricted`, or `highly_restricted`. Workspace lint for that tier is in the Node SDK. This ships in the next Python release after 0.12.9. (LoxtepInc/loxtep#6337)
+
 ## [0.12.9] — 2026-12-19
 
 ### Fixed

@@ -19,6 +19,16 @@ export interface DomainShapeField {
   required?: boolean;
   description?: string;
   pii_tagged?: boolean;
+  /**
+   * Sensitivity tier stored with the field. Independent of any PII category.
+   * Absent when the workspace field omitted the tier.
+   */
+  pii_classification?:
+    | 'public'
+    | 'internal'
+    | 'confidential'
+    | 'restricted'
+    | 'highly_restricted';
 }
 
 export interface DomainShapeSummary {

@@ -25,6 +25,12 @@ export {
   EntityType,
   validateEntity,
   validateEntityOrThrow,
+  WORKSPACE_PII_CLASSIFICATIONS,
+  readWorkspaceFieldPii,
+} from './lib/entity-json-schemas/index.js';
+export type {
+  WorkspaceFieldPii,
+  WorkspacePiiClassification,
 } from './lib/entity-json-schemas/index.js';
 export {
   lintLocalPackage,
