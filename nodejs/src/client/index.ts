@@ -201,6 +201,10 @@ export type {
   ResolvePublicationTargetInput,
   ResolvePublicationTargetResult,
   PlanPublicationInput,
+  DeclarationRename,
+  PublishDeclarationsInput,
+  PublishDeclarationsResult,
+  AffectedDeclaration,
 } from "./workflows-types.js";
 export { normalizeDeployResponse } from "./workflows-types.js";
 export type {

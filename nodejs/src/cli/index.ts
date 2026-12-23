@@ -252,6 +252,21 @@ export async function runCli(argv: string[]): Promise<void> {
     return idx >= 0 ? args[idx + 1] : undefined;
   }
 
+  function getArgs(name: string): string[] {
+    const values: string[] = [];
+    for (let i = 0; i < args.length; i += 1) {
+      if (args[i] !== name) continue;
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('--')) {
+        values.push('');
+      } else {
+        values.push(next);
+        i += 1;
+      }
+    }
+    return values;
+  }
+
   // Kick off update check early; await in finally so network time overlaps work. Stored in the
   // update-notifier module so early-exit paths elsewhere (e.g. requireCliClient's
   // process.exit(1) when not logged in) can wait for it too — a bare process.exit() skips this
@@ -914,6 +929,10 @@ export async function runCli(argv: string[]): Promise<void> {
           plan_digest_flag: args.includes("--plan-digest"),
           plan_digest: getArg("--plan-digest"),
           json: args.includes("--json"),
+          declarations_only: args.includes("--declarations-only"),
+          targets: getArgs("--target"),
+          remove_targets: getArgs("--remove-target"),
+          renames: getArgs("--rename"),
       });
       break;
       case "connect":

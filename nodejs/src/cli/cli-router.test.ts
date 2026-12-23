@@ -473,6 +473,28 @@ describe('runCli router', () => {
     expect(runPush).toHaveBeenCalledWith(
       expect.objectContaining({ plan: true, strict: false, workflow_id: 'w1', dry_run: false })
     );
+    await runCli([
+      'push',
+      '--declarations-only',
+      '--target',
+      'schemas/a.json',
+      '--target',
+      'contracts/b.json',
+      '--dry-run',
+      '--strict',
+      '--plan-digest',
+      'digest-1',
+    ]);
+    expect(runPush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        declarations_only: true,
+        targets: ['schemas/a.json', 'contracts/b.json'],
+        dry_run: true,
+        strict: true,
+        plan_digest: 'digest-1',
+        plan: false,
+      })
+    );
     await runCli(['lint', '--workflow', 'wf-1']);
     expect(runLint).toHaveBeenCalled();
   });

@@ -27,7 +27,9 @@ Both methods are also available on the async client.
 Preview a publication with `plan_publication(project_id, files=..., publication_mode="strict")`.
 Resolve one workspace Shape with `resolve_publication_target(project_id, name=...)`.
 A strict save passes `publication_mode="strict"` and `expected_plan_digest` from that plan.
-Omit those arguments for a draft save. The same methods exist on the async client.
+Omit those arguments for a draft save. Publish named project-root files with
+`publish_declarations(project_id, targets=[...], project_files=..., dry_run=True)`.
+That call does not upload a workflow. The same methods exist on the async client.
 
 > **Stream bus:** `loxtep.rstreams` is a native Leo data-plane client (Kinesis
 > **write** + DynamoDB/S3 **read**). Enable it with `pip install loxtep[streams]`

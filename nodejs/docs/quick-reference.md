@@ -203,6 +203,7 @@ Publication plan, then a strict save that fails if the preview is stale:
 ```bash
 pnpm exec loxtep plan --workflow-id <workflow-id> --json
 pnpm exec loxtep push --strict --workflow-id <workflow-id> --plan-digest <plan_digest>
+pnpm exec loxtep push --declarations-only --target schemas/<file>.json --dry-run
 ```
 
 See [Write to a data product](./sdk-first-ingest.md).

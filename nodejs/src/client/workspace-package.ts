@@ -89,6 +89,8 @@ export function listLocalContractPackageFiles(projectDir: string): string[] {
   return walkJsonFilesRelative(contractsRoot, 'contracts');
 }
 
+const PROJECT_ROOT_DECLARATION = /^(schemas|contracts)\/[^/]+\.json$/;
+
 /** Top-level `schemas/{id}.json` and `contracts/{id}.json` for workflow-bundle project_files. */
 export function collectProjectShapeContractFiles(
   projectDir: string
@@ -96,8 +98,33 @@ export function collectProjectShapeContractFiles(
   const files: Record<string, Record<string, unknown>> = {};
   const rels = [...listLocalSchemaPackageFiles(projectDir), ...listLocalContractPackageFiles(projectDir)];
   for (const rel of rels) {
-    if (!/^(schemas|contracts)\/[^/]+\.json$/.test(rel)) continue;
+    if (!PROJECT_ROOT_DECLARATION.test(rel)) continue;
     files[rel] = JSON.parse(readFileSync(join(projectDir, rel), 'utf8')) as Record<string, unknown>;
+  }
+  return files;
+}
+
+/** True for a project-root Shape or contract path. Same rule as {@link collectProjectShapeContractFiles}. */
+export function isProjectRootDeclarationPath(relPath: string): boolean {
+  return PROJECT_ROOT_DECLARATION.test(relPath.replace(/\\/g, '/').trim());
+}
+
+/**
+ * Read only the named project-root Shape and contract files.
+ * Unnamed siblings and workflow files are not opened. A non-root path is omitted.
+ * Throws SyntaxError when a named file is not JSON.
+ */
+export function readNamedProjectDeclarations(
+  projectDir: string,
+  targets: readonly string[]
+): Record<string, Record<string, unknown>> {
+  const files: Record<string, Record<string, unknown>> = {};
+  for (const target of targets) {
+    const rel = target.replace(/\\/g, '/').trim();
+    if (!PROJECT_ROOT_DECLARATION.test(rel) || files[rel]) continue;
+    const abs = join(projectDir, rel);
+    if (!existsSync(abs)) continue;
+    files[rel] = JSON.parse(readFileSync(abs, 'utf8')) as Record<string, unknown>;
   }
   return files;
 }

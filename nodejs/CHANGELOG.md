@@ -7,6 +7,7 @@
 - `resolve_publication_target` and `plan_publication` on `client.build.workflows`. Strict `save_workflow_bundle` accepts `publication_mode`, `expected_plan_digest`, and `expected_content_hashes`.
 - `loxtep plan` prints a read-only publication plan as JSON. `loxtep push --plan` does the same. `loxtep push --strict` sends that plan digest so a stale preview fails before a write. Exit 0 when every decision can publish, 2 on conflict, 3 on invalid, 4 on forbidden.
 - Python `WorkflowsApi` and `AsyncWorkflowsApi` have the same three surfaces. Package versions are unchanged. The next release after `@loxtep/sdk` 0.15.17 carries this.
+- `publish_declarations` on `client.build.workflows` posts `POST /workflows/projects/{project_id}/declarations`. `loxtep push --declarations-only --target <path>` publishes the named project-root Shape or contract files and does not upload a workflow, reindex, or deploy. Repeat `--target`. `--dry-run` calls that route with `dry_run` and writes nothing. `--remove-target` and `--rename` are refused before any request. The package version is unchanged.
 
 ## [0.15.17] - 2026-12-22
 

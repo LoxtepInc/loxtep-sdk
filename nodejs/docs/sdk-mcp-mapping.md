@@ -67,7 +67,7 @@ posts `POST /workflows/projects/{project_id}/publication-resolution`, and
 Both require `workflows:read`. Python uses the same method names. A strict save is still
 `save_workflow_bundle` (`workflows:update`) with `publication_mode: "strict"`,
 `expected_plan_digest`, and `expected_content_hashes`. There is no separate strict operation.
-`loxtep plan` and `loxtep push --strict` call these methods. See [Publication](./publication.md).
+`loxtep plan` and `loxtep push --strict` call these methods. `publish_declarations` posts `POST /workflows/projects/{project_id}/declarations` and is the build operation of the same name. It publishes named project-root Shapes and contracts and does not upload a workflow. `loxtep push --declarations-only --target <path>` calls it. See [Publication](./publication.md).
 
 ## Top-level stream I/O
 

@@ -52,7 +52,7 @@ it lists files and does not call the service. `loxtep push --strict` plans
 first, then saves with that plan digest. Pass `--plan-digest` only with
 `--strict` when the digest came from `loxtep plan --workflow-id`. A digest that
 covers every workflow is a preview. Exit 0 when every decision can publish,
-2 on conflict, 3 on invalid, and 4 on forbidden. See [Publication](./publication.md).
+2 on conflict, 3 on invalid, and 4 on forbidden. `loxtep push --declarations-only --target <path>` publishes that root Shape or contract file and does not upload a workflow, reindex, or deploy. Repeat `--target`. See [Publication](./publication.md).
 
 Many CLI commands (`generate`, `test`, `deploy`, `attach`) require that file and
 will exit with *"Run \`loxtep init\` first"* if it is missing (or run `clone` /

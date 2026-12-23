@@ -26,6 +26,8 @@ import type {
   ResolvePublicationTargetResult,
   PlanPublicationInput,
   PublicationPlan,
+  PublishDeclarationsInput,
+  PublishDeclarationsResult,
 } from "./workflows-types.js";
 import { normalizeDeployResponse } from "./workflows-types.js";
 import type {
@@ -278,6 +280,15 @@ export type WorkflowsApi = {
     project_id: string,
     input: PlanPublicationInput,
   ) => Promise<PublicationPlan>;
+  /**
+   * POST /workflows/projects/{project_id}/declarations.
+   * Publishes named project-root Shapes and contracts. Requires workflows:read and workflows:update.
+   * Does not upload a workflow, reindex, or deploy.
+   */
+  publish_declarations: (
+    project_id: string,
+    input: PublishDeclarationsInput,
+  ) => Promise<PublishDeclarationsResult>;
   /** Dry-run SELECT sample for enrichment `trigger.query_trigger` (MCP `preview_query_trigger`). */
   preview_query_trigger: (input: PreviewQueryTriggerInput) => Promise<unknown>;
   /** On-demand invoke of query_trigger producer (MCP `run_query_trigger`). */
@@ -454,6 +465,29 @@ export function createWorkflowsApi(
       if (input.publication_mode !== undefined) body.publication_mode = input.publication_mode;
       const res = await http.post<{ success: true; data: PublicationPlan }>(
         `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/publication-plan`,
+        body,
+      );
+      return res.data;
+    },
+
+    async publish_declarations(
+      project_id: string,
+      input: PublishDeclarationsInput,
+    ): Promise<PublishDeclarationsResult> {
+      const body: Record<string, unknown> = { targets: input.targets };
+      if (input.project_files !== undefined) body.project_files = input.project_files;
+      if (input.publication_mode !== undefined) body.publication_mode = input.publication_mode;
+      if (input.expected_plan_digest !== undefined) {
+        body.expected_plan_digest = input.expected_plan_digest;
+      }
+      if (input.expected_content_hashes !== undefined) {
+        body.expected_content_hashes = input.expected_content_hashes;
+      }
+      if (input.dry_run !== undefined) body.dry_run = input.dry_run;
+      if (input.remove_targets !== undefined) body.remove_targets = input.remove_targets;
+      if (input.renames !== undefined) body.renames = input.renames;
+      const res = await http.post<{ success: true; data: PublishDeclarationsResult }>(
+        `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/declarations`,
         body,
       );
       return res.data;

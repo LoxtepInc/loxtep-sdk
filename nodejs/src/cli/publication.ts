@@ -58,12 +58,38 @@ const ERROR_EXIT: Record<string, number> = {
   publication_version_conflict: 2,
   publication_target_ambiguous: 2,
   publication_precondition_failed: 2,
+  publication_removal_unsupported: 2,
+  publication_rename_unsupported: 2,
   publication_request_invalid: 3,
   publication_invalid_raw_json: 3,
   publication_database_required: 3,
+  publication_target_required: 3,
+  publication_declaration_missing: 3,
+  publication_workflow_not_allowed: 3,
   publication_forbidden: 4,
   publication_target_unavailable: 4,
 };
+
+const ROOT_DECLARATION = /^(schemas|contracts)\/[^/]+\.json$/;
+
+export function normalizeDeclarationTarget(target: string): string {
+  return target.replace(/\\/g, '/').trim();
+}
+
+/** Workflow paths and any non-root file are refused before a declarations request. */
+export function declarationTargetRefused(target: string): boolean {
+  const key = normalizeDeclarationTarget(target);
+  if (!key) return true;
+  if (
+    key === 'workflow.json' ||
+    key.endsWith('/workflow.json') ||
+    key.startsWith('workflows/') ||
+    key.includes('/workflows/')
+  ) {
+    return true;
+  }
+  return !ROOT_DECLARATION.test(key);
+}
 
 export function publicationErrorCode(err: unknown): string | null {
   if (!(err instanceof LoxtepError) || !err.details) return null;
@@ -111,6 +137,19 @@ export function failCliUsage(command: 'plan' | 'push', message: string): void {
     JSON.stringify({ command, ok: false, exit_code: 1, error_code: null, message })
   );
   process.exitCode = 1;
+}
+
+export function failCliPublication(
+  command: 'plan' | 'push',
+  exitCode: number,
+  errorCode: string | null,
+  message: string
+): void {
+  console.error(message);
+  console.log(
+    JSON.stringify({ command, ok: false, exit_code: exitCode, error_code: errorCode, message })
+  );
+  process.exitCode = exitCode;
 }
 
 export function declarationRows(

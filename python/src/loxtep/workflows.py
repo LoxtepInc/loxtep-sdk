@@ -247,6 +247,40 @@ class WorkflowsApi:
         path = f"{PROJECTS_BASE}/{quote(project_id)}/publication-plan"
         return _data(self._http.post(path, body))
 
+    def publish_declarations(
+        self,
+        project_id: str,
+        *,
+        targets: list[str],
+        project_files: Optional[dict[str, dict[str, Any]]] = None,
+        publication_mode: Optional[str] = None,
+        expected_plan_digest: Optional[str] = None,
+        expected_content_hashes: Optional[dict[str, str]] = None,
+        dry_run: Optional[bool] = None,
+        remove_targets: Optional[list[str]] = None,
+        renames: Optional[list[dict[str, str]]] = None,
+    ) -> dict[str, Any]:
+        """POST /workflows/projects/{project_id}/declarations.
+
+        Publishes named project-root Shapes and contracts. Does not upload a
+        workflow. ``remove_targets`` and ``renames`` are refused by the service
+        before any write.
+        """
+        body = _omit_none(
+            {"targets": targets},
+            {
+                "project_files": project_files,
+                "publication_mode": publication_mode,
+                "expected_plan_digest": expected_plan_digest,
+                "expected_content_hashes": expected_content_hashes,
+                "dry_run": dry_run,
+                "remove_targets": remove_targets,
+                "renames": renames,
+            },
+        )
+        path = f"{PROJECTS_BASE}/{quote(project_id)}/declarations"
+        return _data(self._http.post(path, body))
+
     def deploy(
         self,
         project_id: str,
@@ -494,6 +528,40 @@ class AsyncWorkflowsApi:
             "publication_mode": publication_mode,
         })
         path = f"{PROJECTS_BASE}/{quote(project_id)}/publication-plan"
+        return _data(await self._http.post(path, body))
+
+    async def publish_declarations(
+        self,
+        project_id: str,
+        *,
+        targets: list[str],
+        project_files: Optional[dict[str, dict[str, Any]]] = None,
+        publication_mode: Optional[str] = None,
+        expected_plan_digest: Optional[str] = None,
+        expected_content_hashes: Optional[dict[str, str]] = None,
+        dry_run: Optional[bool] = None,
+        remove_targets: Optional[list[str]] = None,
+        renames: Optional[list[dict[str, str]]] = None,
+    ) -> dict[str, Any]:
+        """POST /workflows/projects/{project_id}/declarations.
+
+        Publishes named project-root Shapes and contracts. Does not upload a
+        workflow. ``remove_targets`` and ``renames`` are refused by the service
+        before any write.
+        """
+        body = _omit_none(
+            {"targets": targets},
+            {
+                "project_files": project_files,
+                "publication_mode": publication_mode,
+                "expected_plan_digest": expected_plan_digest,
+                "expected_content_hashes": expected_content_hashes,
+                "dry_run": dry_run,
+                "remove_targets": remove_targets,
+                "renames": renames,
+            },
+        )
+        path = f"{PROJECTS_BASE}/{quote(project_id)}/declarations"
         return _data(await self._http.post(path, body))
 
     async def deploy(

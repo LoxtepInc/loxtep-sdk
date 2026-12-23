@@ -397,6 +397,7 @@ await client.build.targets.delete('dp_abc123', webhook.consumption_id);
 | `lint [--workflow]`                                  | Validate local entity JSON (schemas + relationships)               |
 | `plan [--project-id <id>] [--workflow-id <id>] [--json]` | Read-only Shape and contract publication plan. Stdout is JSON. |
 | `push [--instance-id <id>] [--dry-run] [--plan] [--strict] [--plan-digest <digest>]` | Upload local packages. `--plan` does not write. `--strict` sends the plan digest. |
+| `push --declarations-only --target <path> [--dry-run] [--strict] [--plan-digest <digest>]` | Publish named root Shape and contract files. No workflow upload, reindex, or deploy. |
 | `deploy [--dry-run]`                                 | Lint preflight, then compile/deploy (or lint-only with `--dry-run`)|
 | `generate`                                           | Codegen typed workspace constants to `.loxtep/generated/index.ts`  |
 | `test <module> --event <file>`                       | Run a workflow module locally. `requireApproval` prompts only here  |

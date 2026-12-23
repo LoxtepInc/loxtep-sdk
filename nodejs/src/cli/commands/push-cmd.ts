@@ -14,6 +14,7 @@ import { writePushManifestFromProjectDir } from '../../client/project-workspace-
 import { formatLintResult, runLintCheck } from './lint-cmd.js';
 import { failCliUsage, formatPushError } from '../publication.js';
 import { publishWorkflowsStrict, runPlan } from './plan-cmd.js';
+import { runDeclarationsOnly } from './declarations-cmd.js';
 
 export { formatPushError };
 
@@ -45,9 +46,42 @@ export async function runPush(
     plan_digest?: string;
     plan_digest_flag?: boolean;
     json?: boolean;
+    declarations_only?: boolean;
+    targets?: string[];
+    remove_targets?: string[];
+    renames?: string[];
   } = {},
   options: PushCmdOptions = {}
 ): Promise<void> {
+  const hasDeclarationFlags =
+    (params.targets?.length ?? 0) > 0 ||
+    (params.remove_targets?.length ?? 0) > 0 ||
+    (params.renames?.length ?? 0) > 0;
+  if (hasDeclarationFlags && !params.declarations_only) {
+    failCliUsage('push', '--target, --remove-target, and --rename require --declarations-only.');
+    return;
+  }
+  if (params.declarations_only) {
+    if (params.plan) {
+      failCliUsage('push', '--declarations-only cannot be combined with --plan.');
+      return;
+    }
+    if ((params.plan_digest_flag || params.plan_digest !== undefined) && !params.strict) {
+      failCliUsage('push', '--plan-digest is only valid with --strict.');
+      return;
+    }
+    if (
+      params.strict &&
+      params.plan_digest_flag &&
+      (params.plan_digest === undefined || params.plan_digest.startsWith('--'))
+    ) {
+      failCliUsage('push', '--plan-digest needs a value.');
+      return;
+    }
+    await runDeclarationsOnly(params, options);
+    return;
+  }
+
   if (params.plan && params.strict) {
     failCliUsage('push', '--plan cannot be combined with --strict.');
     return;
