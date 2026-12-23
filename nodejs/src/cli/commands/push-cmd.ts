@@ -11,9 +11,11 @@ import {
   listLocalWorkflowIds,
 } from '../../client/workspace-package.js';
 import { writePushManifestFromProjectDir } from '../../client/project-workspace-inventory.js';
-import { LoxtepError } from '../../errors/base.js';
-import { sanitizePlatformErrorMessage } from '../../errors/sanitize-message.js';
 import { formatLintResult, runLintCheck } from './lint-cmd.js';
+import { failCliUsage, formatPushError } from '../publication.js';
+import { publishWorkflowsStrict, runPlan } from './plan-cmd.js';
+
+export { formatPushError };
 
 export interface PushCmdOptions {
   configFilePath?: string;
@@ -27,28 +29,9 @@ export interface PushCmdOptions {
 /** @deprecated Prefer `../../client/workspace-package.js` — re-exported for existing imports. */
 export { collectFlatBundle, listLocalWorkflowIds };
 
-/** Prefer details.error when the top-level message is an opaque wrapper. */
-export function formatPushError(err: unknown): string {
-  let message: string;
-  if (err instanceof LoxtepError) {
-    const detail =
-      (typeof err.details?.error === 'string' && err.details.error.trim()) ||
-      (typeof err.details?.message === 'string' && err.details.message.trim()) ||
-      undefined;
-    if (detail && detail !== err.message && !err.message.includes(detail)) {
-      message = `${err.message}: ${detail}`;
-    } else {
-      message = err.message;
-    }
-  } else {
-    message = err instanceof Error ? err.message : String(err);
-  }
-  // Defense in depth: never leak raw SQL / column lists even if parseHttpError was bypassed.
-  return sanitizePlatformErrorMessage(message);
-}
-
 /**
  * Push all local workflow packages via save_workflow_bundle, then reindex the project.
+ * `--plan` previews publication and does not write. `--strict` sends the plan digest.
  */
 export async function runPush(
   params: {
@@ -57,9 +40,51 @@ export async function runPush(
     workflow_id?: string;
     dry_run?: boolean;
     skip_reindex?: boolean;
+    plan?: boolean;
+    strict?: boolean;
+    plan_digest?: string;
+    plan_digest_flag?: boolean;
+    json?: boolean;
   } = {},
   options: PushCmdOptions = {}
 ): Promise<void> {
+  if (params.plan && params.strict) {
+    failCliUsage('push', '--plan cannot be combined with --strict.');
+    return;
+  }
+  if (params.plan && params.dry_run) {
+    failCliUsage('push', '--plan cannot be combined with --dry-run.');
+    return;
+  }
+  if (params.strict && params.dry_run) {
+    failCliUsage('push', '--strict cannot be combined with --dry-run.');
+    return;
+  }
+  if ((params.plan_digest_flag || params.plan_digest !== undefined) && !params.strict) {
+    failCliUsage('push', '--plan-digest is only valid with --strict.');
+    return;
+  }
+  if (
+    params.strict &&
+    params.plan_digest_flag &&
+    (params.plan_digest === undefined || params.plan_digest.startsWith('--'))
+  ) {
+    failCliUsage('push', '--plan-digest needs a value.');
+    return;
+  }
+
+  if (params.plan) {
+    await runPlan(
+      {
+        project_id: params.project_id,
+        workflow_id: params.workflow_id,
+        json: params.json,
+      },
+      options
+    );
+    return;
+  }
+
   const cwd = options.cwd ?? process.cwd();
   const projectDir = findProjectDir(cwd) ?? cwd;
   const { client, config } = await requireCliClient(options);
@@ -88,6 +113,11 @@ export async function runPush(
     return;
   }
 
+  if (params.strict && params.plan_digest !== undefined && workflowIds.length !== 1) {
+    failCliUsage('push', '--plan-digest needs exactly one workflow. Pass --workflow-id.');
+    return;
+  }
+
   // Same entity-package rules as `loxtep deploy` — refuse before any mutation.
   const lint = runLintCheck({
     cwd: projectDir,
@@ -99,6 +129,19 @@ export async function runPush(
       console.error(line);
     }
     process.exitCode = 1;
+    return;
+  }
+
+  if (params.strict) {
+    await publishWorkflowsStrict({
+      projectId,
+      instanceId,
+      projectDir,
+      workflowIds,
+      planDigest: params.plan_digest,
+      skipReindex: params.skip_reindex,
+      client,
+    });
     return;
   }
 

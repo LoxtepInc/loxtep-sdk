@@ -88,8 +88,18 @@ Build & deploy
                      Modes: default is durable/recommended; fast may cost more; volume has delivery lag
   lint [--workflow <id>]
                      Validate local entity JSON (schemas, relationships, unique names)
-  push [--instance-id <id>] [--workflow-id <id>] [--dry-run] [--skip-reindex]
-                     Lint selected packages, then upload via save_workflow_bundle + reindex
+  plan [--project-id <id>] [--workflow-id <id>] [--json]
+                     Read-only Shape and contract publication plan. Stdout is JSON.
+                     Exit 0 when every decision can publish, 2 on conflict, 3 on
+                     invalid, 4 on forbidden. Does not save or reindex.
+  push [--instance-id <id>] [--workflow-id <id>] [--dry-run] [--plan] [--strict]
+       [--plan-digest <digest>] [--skip-reindex] [--json]
+                     Lint selected packages, then upload and reindex.
+                     --dry-run lists files locally and does not call the service.
+                     --plan prints the publication plan and does not save.
+                     --strict sends the plan digest so a stale preview fails.
+                     --plan-digest requires --strict. With several workflows, also
+                     pass --workflow-id.
   bundle save [--file .loxtep/sdk-ingest-bundle.json] [--dry-run]
                      Persist a workflow entity bundle JSON to the project workspace
   test <module> --event <file>

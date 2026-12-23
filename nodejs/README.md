@@ -395,6 +395,8 @@ await client.build.targets.delete('dp_abc123', webhook.consumption_id);
 | `connectors list [--type]`                           | List org connectors (filter e.g. `--type sdk`)                     |
 | `ingest provision [--name]`                          | Write local SDK ingest package (reuse/create connector; no deploy) |
 | `lint [--workflow]`                                  | Validate local entity JSON (schemas + relationships)               |
+| `plan [--project-id <id>] [--workflow-id <id>] [--json]` | Read-only Shape and contract publication plan. Stdout is JSON. |
+| `push [--instance-id <id>] [--dry-run] [--plan] [--strict] [--plan-digest <digest>]` | Upload local packages. `--plan` does not write. `--strict` sends the plan digest. |
 | `deploy [--dry-run]`                                 | Lint preflight, then compile/deploy (or lint-only with `--dry-run`)|
 | `generate`                                           | Codegen typed workspace constants to `.loxtep/generated/index.ts`  |
 | `test <module> --event <file>`                       | Run a workflow module locally. `requireApproval` prompts only here  |

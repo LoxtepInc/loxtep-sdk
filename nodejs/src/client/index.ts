@@ -191,6 +191,16 @@ export type {
   SaveWorkflowBundleResult,
   DeployResponse,
   CreateWorkflowInput,
+  PublicationMode,
+  PublicationDecision,
+  PinChange,
+  ContractReferenceChange,
+  PublicationPlanIdentity,
+  PublicationPlanDeclaration,
+  PublicationPlan,
+  ResolvePublicationTargetInput,
+  ResolvePublicationTargetResult,
+  PlanPublicationInput,
 } from "./workflows-types.js";
 export { normalizeDeployResponse } from "./workflows-types.js";
 export type {

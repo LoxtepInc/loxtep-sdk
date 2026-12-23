@@ -46,6 +46,14 @@ packages (Local → Cloud S3). When GitHub-bound, use `loxtep projects pull` /
 and reindexing, overriding the attached Instance. Without the flag, push uses
 the attached `instance_id`; it refuses to write if neither is provided.
 
+`loxtep plan` previews Shape and contract publication and does not save.
+`loxtep push --plan` is the same preview. `loxtep push --dry-run` stays local:
+it lists files and does not call the service. `loxtep push --strict` plans
+first, then saves with that plan digest. Pass `--plan-digest` only with
+`--strict` when the digest came from `loxtep plan --workflow-id`. A digest that
+covers every workflow is a preview. Exit 0 when every decision can publish,
+2 on conflict, 3 on invalid, and 4 on forbidden. See [Publication](./publication.md).
+
 Many CLI commands (`generate`, `test`, `deploy`, `attach`) require that file and
 will exit with *"Run \`loxtep init\` first"* if it is missing (or run `clone` /
 `link` / `init --project-id` to create it for an existing project).

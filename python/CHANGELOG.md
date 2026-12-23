@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `resolve_publication_target`, `plan_publication`, and strict `save_workflow_bundle` arguments `publication_mode`, `expected_plan_digest`, and `expected_content_hashes` on the sync and async workflows clients. The package version is unchanged. The next release after 0.12.9 carries this.
+
 ## [0.12.9] — 2026-12-19
 
 ### Fixed

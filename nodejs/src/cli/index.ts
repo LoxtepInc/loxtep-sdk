@@ -61,6 +61,7 @@ import { runIngestCreate } from "./commands/ingest-cmd.js";
 import { runTransformCreate } from "./commands/transform-cmd.js";
 import { runDeliveryCreate } from "./commands/delivery-cmd.js";
 import { runPush } from "./commands/push-cmd.js";
+import { runPlan } from "./commands/plan-cmd.js";
 import { runLint } from "./commands/lint-cmd.js";
 import {
   runConnectorsList,
@@ -894,6 +895,13 @@ export async function runCli(argv: string[]): Promise<void> {
         process.exitCode = 1;
       }
       break;
+      case "plan":
+      await runPlan({
+          project_id: getArg("--project-id"),
+          workflow_id: getArg("--workflow-id"),
+          json: args.includes("--json"),
+      });
+      break;
       case "push":
       await runPush({
           project_id: getArg("--project-id"),
@@ -901,6 +909,11 @@ export async function runCli(argv: string[]): Promise<void> {
           workflow_id: getArg("--workflow-id"),
           dry_run: args.includes("--dry-run"),
           skip_reindex: args.includes("--skip-reindex"),
+          plan: args.includes("--plan"),
+          strict: args.includes("--strict"),
+          plan_digest_flag: args.includes("--plan-digest"),
+          plan_digest: getArg("--plan-digest"),
+          json: args.includes("--json"),
       });
       break;
       case "connect":

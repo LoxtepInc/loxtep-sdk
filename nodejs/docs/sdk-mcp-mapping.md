@@ -60,6 +60,15 @@ instance_id=...)`. Reindex the same workspace with Node's
 `workspace.projects.reindex(project_id, { instance_id })` or Python's
 `workspace.projects.reindex(project_id, instance_id=...)`.
 
+Publication resolve and plan use the build operations `resolve_publication_target`
+and `plan_publication`. Node: `client.build.workflows.resolve_publication_target(project_id, input)`
+posts `POST /workflows/projects/{project_id}/publication-resolution`, and
+`plan_publication(project_id, input)` posts `POST /workflows/projects/{project_id}/publication-plan`.
+Both require `workflows:read`. Python uses the same method names. A strict save is still
+`save_workflow_bundle` (`workflows:update`) with `publication_mode: "strict"`,
+`expected_plan_digest`, and `expected_content_hashes`. There is no separate strict operation.
+`loxtep plan` and `loxtep push --strict` call these methods. See [Publication](./publication.md).
+
 ## Top-level stream I/O
 
 Preferred write/read path — resolves deployment metadata automatically:

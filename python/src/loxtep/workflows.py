@@ -48,6 +48,33 @@ def _data(res: Any) -> Any:
     return res.get("data", res) if isinstance(res, dict) else res
 
 
+def _omit_none(body: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    for key, value in values.items():
+        if value is not None:
+            body[key] = value
+    return body
+
+
+def _bundle_save_body(
+    files: dict[str, dict[str, Any]],
+    dry_run: bool,
+    project_files: Optional[dict[str, dict[str, Any]]],
+    publication_mode: Optional[str],
+    expected_plan_digest: Optional[str],
+    expected_content_hashes: Optional[dict[str, str]],
+) -> dict[str, Any]:
+    body: dict[str, Any] = {"files": files, "dry_run": dry_run}
+    return _omit_none(
+        body,
+        {
+            "project_files": project_files,
+            "publication_mode": publication_mode,
+            "expected_plan_digest": expected_plan_digest,
+            "expected_content_hashes": expected_content_hashes,
+        },
+    )
+
+
 def _parse_tool_response(res: Any) -> Any:
     data = res.get("data") if isinstance(res, dict) else None
     content = data.get("content") if isinstance(data, dict) else None
@@ -174,13 +201,51 @@ class WorkflowsApi:
         self, project_id: str, files: dict[str, dict[str, Any]], *,
         instance_id: Optional[str] = None, dry_run: bool = False,
         project_files: Optional[dict[str, dict[str, Any]]] = None,
+        publication_mode: Optional[str] = None,
+        expected_plan_digest: Optional[str] = None,
+        expected_content_hashes: Optional[dict[str, str]] = None,
     ) -> dict[str, Any]:
-        """Save a declarative bundle to the selected Instance workspace."""
+        """Save a declarative bundle to the selected Instance workspace.
+
+        ``publication_mode="strict"`` sends ``expected_plan_digest`` so a stale
+        preview fails before any write. Omit the new arguments for a draft save.
+        """
         query = _query_string({"instance_id": (instance_id or "").strip() or None})
-        body: dict[str, Any] = {"files": files, "dry_run": dry_run}
-        if project_files is not None:
-            body["project_files"] = project_files
+        body = _bundle_save_body(
+            files, dry_run, project_files, publication_mode,
+            expected_plan_digest, expected_content_hashes,
+        )
         return _data(self._http.post(f"{PROJECTS_BASE}/{quote(project_id)}/workflow-bundle{query}", body))
+
+    def resolve_publication_target(
+        self, project_id: str, *,
+        schema_id: Optional[str] = None, name: Optional[str] = None,
+        domain_id: Optional[str] = None, data_product_id: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """POST /workflows/projects/{project_id}/publication-resolution."""
+        body = _omit_none({}, {
+            "schema_id": schema_id,
+            "name": name,
+            "domain_id": domain_id,
+            "data_product_id": data_product_id,
+        })
+        path = f"{PROJECTS_BASE}/{quote(project_id)}/publication-resolution"
+        return _data(self._http.post(path, body))
+
+    def plan_publication(
+        self, project_id: str, *,
+        files: Optional[dict[str, dict[str, Any]]] = None,
+        project_files: Optional[dict[str, dict[str, Any]]] = None,
+        publication_mode: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """POST /workflows/projects/{project_id}/publication-plan. Read-only."""
+        body = _omit_none({}, {
+            "files": files,
+            "project_files": project_files,
+            "publication_mode": publication_mode,
+        })
+        path = f"{PROJECTS_BASE}/{quote(project_id)}/publication-plan"
+        return _data(self._http.post(path, body))
 
     def deploy(
         self,
@@ -385,13 +450,51 @@ class AsyncWorkflowsApi:
         self, project_id: str, files: dict[str, dict[str, Any]], *,
         instance_id: Optional[str] = None, dry_run: bool = False,
         project_files: Optional[dict[str, dict[str, Any]]] = None,
+        publication_mode: Optional[str] = None,
+        expected_plan_digest: Optional[str] = None,
+        expected_content_hashes: Optional[dict[str, str]] = None,
     ) -> dict[str, Any]:
-        """Save a declarative bundle to the selected Instance workspace."""
+        """Save a declarative bundle to the selected Instance workspace.
+
+        ``publication_mode="strict"`` sends ``expected_plan_digest`` so a stale
+        preview fails before any write. Omit the new arguments for a draft save.
+        """
         query = _query_string({"instance_id": (instance_id or "").strip() or None})
-        body: dict[str, Any] = {"files": files, "dry_run": dry_run}
-        if project_files is not None:
-            body["project_files"] = project_files
+        body = _bundle_save_body(
+            files, dry_run, project_files, publication_mode,
+            expected_plan_digest, expected_content_hashes,
+        )
         return _data(await self._http.post(f"{PROJECTS_BASE}/{quote(project_id)}/workflow-bundle{query}", body))
+
+    async def resolve_publication_target(
+        self, project_id: str, *,
+        schema_id: Optional[str] = None, name: Optional[str] = None,
+        domain_id: Optional[str] = None, data_product_id: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """POST /workflows/projects/{project_id}/publication-resolution."""
+        body = _omit_none({}, {
+            "schema_id": schema_id,
+            "name": name,
+            "domain_id": domain_id,
+            "data_product_id": data_product_id,
+        })
+        path = f"{PROJECTS_BASE}/{quote(project_id)}/publication-resolution"
+        return _data(await self._http.post(path, body))
+
+    async def plan_publication(
+        self, project_id: str, *,
+        files: Optional[dict[str, dict[str, Any]]] = None,
+        project_files: Optional[dict[str, dict[str, Any]]] = None,
+        publication_mode: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """POST /workflows/projects/{project_id}/publication-plan. Read-only."""
+        body = _omit_none({}, {
+            "files": files,
+            "project_files": project_files,
+            "publication_mode": publication_mode,
+        })
+        path = f"{PROJECTS_BASE}/{quote(project_id)}/publication-plan"
+        return _data(await self._http.post(path, body))
 
     async def deploy(
         self,
