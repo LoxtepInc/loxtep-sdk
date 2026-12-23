@@ -55,4 +55,4 @@ Paths: `POST /workflows/projects/{project_id}/publication-resolution`, `POST ...
 
 Decisions: `create`, `no_op`, `revise_same_version`, `new_version`, `conflict`, `invalid`, `forbidden`.
 
-The next release after `@loxtep/sdk` 0.15.17 carries this. This change does not bump the package version.
+This ships in `@loxtep/sdk` 0.15.18 and Python `loxtep` 0.12.10.
