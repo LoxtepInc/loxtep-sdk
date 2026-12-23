@@ -36,6 +36,15 @@ Producer helpers live in `src/client/project-workspace-status.ts`
 `enrichProjectListSummary`) and `src/client/project-workspace-inventory.ts`
 (push discovery + `.loxtep/push-manifest.json` compare).
 
+Project-root `schemas/{id}.json` and `contracts/{id}.json` come from
+`listProjectShapeContractFiles` / `collectProjectShapeContractFiles` (the
+`project_files` set `loxtep push` sends). Nested JSON under those directories
+is not packaged and is not inventoried. Workflow-local contracts stay in
+`collectFlatBundle` as `workflows/<id>/contracts/{file}.json` with that
+workflow's id. `discoverLocalPackageFiles(dir, { workflow_id })` and
+`buildLocalToCloudInventory({ workflow_id })` limit workflow packages the same
+way a selected-workflow push does, and they still include the project-root files.
+
 Do **not** invent a second list command; enrich the existing `projects` plural group.
 
 Distinct from CLI/MCP **`observe status`** (runtime bots/queues).
