@@ -61,6 +61,7 @@ import { runIngestCreate } from "./commands/ingest-cmd.js";
 import { runTransformCreate } from "./commands/transform-cmd.js";
 import { runDeliveryCreate } from "./commands/delivery-cmd.js";
 import { runPush } from "./commands/push-cmd.js";
+import { runPlan } from "./commands/plan-cmd.js";
 import { runLint } from "./commands/lint-cmd.js";
 import {
   runConnectorsList,
@@ -249,6 +250,21 @@ export async function runCli(argv: string[]): Promise<void> {
   function getArg(name: string): string | undefined {
     const idx = args.indexOf(name);
     return idx >= 0 ? args[idx + 1] : undefined;
+  }
+
+  function getArgs(name: string): string[] {
+    const values: string[] = [];
+    for (let i = 0; i < args.length; i += 1) {
+      if (args[i] !== name) continue;
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('--')) {
+        values.push('');
+      } else {
+        values.push(next);
+        i += 1;
+      }
+    }
+    return values;
   }
 
   // Kick off update check early; await in finally so network time overlaps work. Stored in the
@@ -894,6 +910,13 @@ export async function runCli(argv: string[]): Promise<void> {
         process.exitCode = 1;
       }
       break;
+      case "plan":
+      await runPlan({
+          project_id: getArg("--project-id"),
+          workflow_id: getArg("--workflow-id"),
+          json: args.includes("--json"),
+      });
+      break;
       case "push":
       await runPush({
           project_id: getArg("--project-id"),
@@ -901,6 +924,15 @@ export async function runCli(argv: string[]): Promise<void> {
           workflow_id: getArg("--workflow-id"),
           dry_run: args.includes("--dry-run"),
           skip_reindex: args.includes("--skip-reindex"),
+          plan: args.includes("--plan"),
+          strict: args.includes("--strict"),
+          plan_digest_flag: args.includes("--plan-digest"),
+          plan_digest: getArg("--plan-digest"),
+          json: args.includes("--json"),
+          declarations_only: args.includes("--declarations-only"),
+          targets: getArgs("--target"),
+          remove_targets: getArgs("--remove-target"),
+          renames: getArgs("--rename"),
       });
       break;
       case "connect":

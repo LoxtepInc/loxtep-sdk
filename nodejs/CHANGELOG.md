@@ -4,6 +4,10 @@
 
 ### Added
 
+- `resolve_publication_target` and `plan_publication` on `client.build.workflows`. Strict `save_workflow_bundle` accepts `publication_mode`, `expected_plan_digest`, and `expected_content_hashes`.
+- `loxtep plan` prints a read-only publication plan as JSON. `loxtep push --plan` does the same. `loxtep push --strict` sends that plan digest so a stale preview fails before a write. Exit 0 when every decision can publish, 2 on conflict, 3 on invalid, 4 on forbidden.
+- Python `WorkflowsApi` and `AsyncWorkflowsApi` have the same three surfaces. Package versions are unchanged. The next release after `@loxtep/sdk` 0.15.17 carries this.
+- `publish_declarations` on `client.build.workflows` posts `POST /workflows/projects/{project_id}/declarations`. `loxtep push --declarations-only --target <path>` publishes the named project-root Shape or contract files and does not upload a workflow, reindex, or deploy. Repeat `--target`. `--dry-run` calls that route with `dry_run` and writes nothing. `--remove-target` and `--rename` are refused before any request. The package version is unchanged.
 - Workspace Shape fields accept `pii_classification`: `public`, `internal`, `confidential`, `restricted`, or `highly_restricted`. `loxtep lint` and the push and deploy preflight accept a tier, including when `pii_type` names a different category. Null, a missing property, or a blank string omits the tier. `is_pii: false` or `pii_tagged: false` with a tier is rejected. An unknown or non-string tier is rejected. A tier with neither flag stays valid in the file; `readWorkspaceFieldPii` reports `pii_tagged: true` for that field. `loxtep push` copies the tier through unchanged. Vendored `schema.json` is the platform blob `9ad199e606ddd1f540a2e66416a50c31298848a1` from LoxtepInc/loxtep `fec8d12b17ef8a25e3d493ed720028d4ad5680cf`. The other entity schemas stay pinned to `1c814673b115871c385b7f4f09b64fca9f1f1808`. This ships in the next `@loxtep/sdk` release after 0.15.17. (LoxtepInc/loxtep#6337)
 
 ### Fixed

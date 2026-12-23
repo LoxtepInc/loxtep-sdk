@@ -193,6 +193,11 @@ jest.mock('./commands/push-cmd.js', () => ({
   runPush: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
 }));
 
+jest.mock('./commands/plan-cmd.js', () => ({
+  runPlan: jest.fn(async () => undefined),
+  publishWorkflowsStrict: jest.fn(async () => undefined),
+}));
+
 jest.mock('./commands/queue-cmd.js', () => ({
   runQueueInfo: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
   runQueueCheckpoint: jest.fn(async () => ({ exitCode: 0, stdout: [], stderr: [] })),
@@ -260,6 +265,7 @@ import { runIngestCreate } from './commands/ingest-cmd.js';
 import { runTransformCreate } from './commands/transform-cmd.js';
 import { runDeliveryCreate } from './commands/delivery-cmd.js';
 import { runPush } from './commands/push-cmd.js';
+import { runPlan } from './commands/plan-cmd.js';
 import { runLint } from './commands/lint-cmd.js';
 import { runStatus } from './commands/status-cmd.js';
 import { runGenerate } from './commands/generate-cmd.js';
@@ -457,6 +463,38 @@ describe('runCli router', () => {
     expect(runDeploy).toHaveBeenCalled();
     await runCli(['push', '--dry-run']);
     expect(runPush).toHaveBeenCalled();
+    await runCli(['plan', '--json', '--project-id', 'p1', '--workflow-id', 'w1']);
+    expect(runPlan).toHaveBeenCalledWith({
+      project_id: 'p1',
+      workflow_id: 'w1',
+      json: true,
+    });
+    await runCli(['push', '--plan', '--workflow-id', 'w1']);
+    expect(runPush).toHaveBeenCalledWith(
+      expect.objectContaining({ plan: true, strict: false, workflow_id: 'w1', dry_run: false })
+    );
+    await runCli([
+      'push',
+      '--declarations-only',
+      '--target',
+      'schemas/a.json',
+      '--target',
+      'contracts/b.json',
+      '--dry-run',
+      '--strict',
+      '--plan-digest',
+      'digest-1',
+    ]);
+    expect(runPush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        declarations_only: true,
+        targets: ['schemas/a.json', 'contracts/b.json'],
+        dry_run: true,
+        strict: true,
+        plan_digest: 'digest-1',
+        plan: false,
+      })
+    );
     await runCli(['lint', '--workflow', 'wf-1']);
     expect(runLint).toHaveBeenCalled();
   });

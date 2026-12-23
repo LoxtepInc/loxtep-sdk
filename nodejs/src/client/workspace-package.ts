@@ -145,6 +145,31 @@ export function collectProjectShapeContractFiles(
   return files;
 }
 
+/** True for a project-root Shape or contract path. Same rule as {@link collectProjectShapeContractFiles}. */
+export function isProjectRootDeclarationPath(relPath: string): boolean {
+  return isProjectShapeContractPath(relPath.trim());
+}
+
+/**
+ * Read only the named project-root Shape and contract files.
+ * Unnamed siblings and workflow files are not opened. A non-root path is omitted.
+ * Throws SyntaxError when a named file is not JSON.
+ */
+export function readNamedProjectDeclarations(
+  projectDir: string,
+  targets: readonly string[]
+): Record<string, Record<string, unknown>> {
+  const files: Record<string, Record<string, unknown>> = {};
+  for (const target of targets) {
+    const rel = target.replace(/\\/g, '/').trim();
+    if (!isProjectRootDeclarationPath(rel) || files[rel]) continue;
+    const abs = join(projectDir, rel);
+    if (!existsSync(abs)) continue;
+    files[rel] = JSON.parse(readFileSync(abs, 'utf8')) as Record<string, unknown>;
+  }
+  return files;
+}
+
 function walkJsonFilesRelative(absDir: string, relPrefix: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(absDir, { withFileTypes: true })) {

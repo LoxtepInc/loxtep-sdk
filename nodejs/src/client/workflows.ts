@@ -22,6 +22,12 @@ import type {
   SaveWorkflowBundleInput,
   SaveWorkflowBundleResult,
   SaveWorkflowBundleResponse,
+  ResolvePublicationTargetInput,
+  ResolvePublicationTargetResult,
+  PlanPublicationInput,
+  PublicationPlan,
+  PublishDeclarationsInput,
+  PublishDeclarationsResult,
 } from "./workflows-types.js";
 import { normalizeDeployResponse } from "./workflows-types.js";
 import type {
@@ -264,6 +270,25 @@ export type WorkflowsApi = {
     project_id: string,
     input: SaveWorkflowBundleInput,
   ) => Promise<SaveWorkflowBundleResult>;
+  /** POST /workflows/projects/{project_id}/publication-resolution. Requires workflows:read. */
+  resolve_publication_target: (
+    project_id: string,
+    input: ResolvePublicationTargetInput,
+  ) => Promise<ResolvePublicationTargetResult>;
+  /** POST /workflows/projects/{project_id}/publication-plan. Requires workflows:read. Read-only. */
+  plan_publication: (
+    project_id: string,
+    input: PlanPublicationInput,
+  ) => Promise<PublicationPlan>;
+  /**
+   * POST /workflows/projects/{project_id}/declarations.
+   * Publishes named project-root Shapes and contracts. Requires workflows:read and workflows:update.
+   * Does not upload a workflow, reindex, or deploy.
+   */
+  publish_declarations: (
+    project_id: string,
+    input: PublishDeclarationsInput,
+  ) => Promise<PublishDeclarationsResult>;
   /** Dry-run SELECT sample for enrichment `trigger.query_trigger` (MCP `preview_query_trigger`). */
   preview_query_trigger: (input: PreviewQueryTriggerInput) => Promise<unknown>;
   /** On-demand invoke of query_trigger producer (MCP `run_query_trigger`). */
@@ -395,15 +420,75 @@ export function createWorkflowsApi(
     ): Promise<SaveWorkflowBundleResult> {
       const instance_id = input.instance_id?.trim() || http.getDefaultHeader('x-loxtep-instance-id');
       const qs = buildQueryString({ instance_id });
+      const body: Record<string, unknown> = {
+        files: input.files,
+        dry_run: input.dry_run ?? false,
+      };
+      if (input.project_files) body.project_files = input.project_files;
+      if (input.publication_mode !== undefined) body.publication_mode = input.publication_mode;
+      if (input.expected_plan_digest !== undefined) {
+        body.expected_plan_digest = input.expected_plan_digest;
+      }
+      if (input.expected_content_hashes !== undefined) {
+        body.expected_content_hashes = input.expected_content_hashes;
+      }
       const res = await http.post<SaveWorkflowBundleResponse>(
         `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/workflow-bundle${qs}`,
-        {
-          files: input.files,
-          dry_run: input.dry_run ?? false,
-          ...(input.project_files
-            ? { project_files: input.project_files }
-            : {}),
-        },
+        body,
+      );
+      return res.data;
+    },
+
+    async resolve_publication_target(
+      project_id: string,
+      input: ResolvePublicationTargetInput,
+    ): Promise<ResolvePublicationTargetResult> {
+      const body: Record<string, unknown> = {};
+      if (input.schema_id !== undefined) body.schema_id = input.schema_id;
+      if (input.name !== undefined) body.name = input.name;
+      if (input.domain_id !== undefined) body.domain_id = input.domain_id;
+      if (input.data_product_id !== undefined) body.data_product_id = input.data_product_id;
+      const res = await http.post<{ success: true; data: ResolvePublicationTargetResult }>(
+        `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/publication-resolution`,
+        body,
+      );
+      return res.data;
+    },
+
+    async plan_publication(
+      project_id: string,
+      input: PlanPublicationInput,
+    ): Promise<PublicationPlan> {
+      const body: Record<string, unknown> = {};
+      if (input.files !== undefined) body.files = input.files;
+      if (input.project_files !== undefined) body.project_files = input.project_files;
+      if (input.publication_mode !== undefined) body.publication_mode = input.publication_mode;
+      const res = await http.post<{ success: true; data: PublicationPlan }>(
+        `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/publication-plan`,
+        body,
+      );
+      return res.data;
+    },
+
+    async publish_declarations(
+      project_id: string,
+      input: PublishDeclarationsInput,
+    ): Promise<PublishDeclarationsResult> {
+      const body: Record<string, unknown> = { targets: input.targets };
+      if (input.project_files !== undefined) body.project_files = input.project_files;
+      if (input.publication_mode !== undefined) body.publication_mode = input.publication_mode;
+      if (input.expected_plan_digest !== undefined) {
+        body.expected_plan_digest = input.expected_plan_digest;
+      }
+      if (input.expected_content_hashes !== undefined) {
+        body.expected_content_hashes = input.expected_content_hashes;
+      }
+      if (input.dry_run !== undefined) body.dry_run = input.dry_run;
+      if (input.remove_targets !== undefined) body.remove_targets = input.remove_targets;
+      if (input.renames !== undefined) body.renames = input.renames;
+      const res = await http.post<{ success: true; data: PublishDeclarationsResult }>(
+        `${PROJECTS_BASE}/${encodeURIComponent(project_id)}/declarations`,
+        body,
       );
       return res.data;
     },

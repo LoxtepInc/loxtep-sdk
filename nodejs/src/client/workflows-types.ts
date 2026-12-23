@@ -177,6 +177,127 @@ export function normalizeDeployResponse(raw: unknown): DeployResponse['data'] {
 
 export type CreateWorkflowInput = FlowCreateInput;
 
+/** Publication preview, strict save, and declaration publish. */
+export type PublicationMode = 'draft' | 'strict';
+
+export type PublicationDecision =
+  | 'create'
+  | 'no_op'
+  | 'revise_same_version'
+  | 'new_version'
+  | 'conflict'
+  | 'invalid'
+  | 'forbidden';
+
+export interface PinChange {
+  from_schema_version_id: string | null;
+  from_version: string | null;
+  to_schema_version_id: string | null;
+  to_version: string | null;
+}
+
+export interface ContractReferenceChange {
+  from: Record<string, unknown> | null;
+  to: Record<string, unknown> | null;
+}
+
+export interface PublicationPlanIdentity {
+  schema_id?: string;
+  registry_schema_id?: string;
+  name?: string;
+  domain_id?: string;
+  contract_id?: string;
+  data_product_id?: string;
+}
+
+export interface PublicationPlanDeclaration {
+  target: string;
+  kind: 'schema' | 'contract';
+  identity: PublicationPlanIdentity;
+  current_version: string | null;
+  proposed_version: string | null;
+  pin_change: PinChange | null;
+  contract_reference_change: ContractReferenceChange | null;
+  decision: PublicationDecision;
+  conflicts: string[];
+  error_code: string | null;
+  content_hash: string;
+  current_content_hash: string | null;
+}
+
+/** Read-only publication plan from POST .../publication-plan. */
+export interface PublicationPlan {
+  declarations: PublicationPlanDeclaration[];
+  skipped_files: string[];
+  plan_digest: string;
+}
+
+export interface ResolvePublicationTargetInput {
+  schema_id?: string;
+  name?: string;
+  domain_id?: string;
+  data_product_id?: string;
+}
+
+export interface ResolvePublicationTargetResult {
+  matched: true;
+  registry_schema_id: string;
+  latest_version: string | null;
+  latest_schema_version_id: string | null;
+  applied_pin: { schema_version_id: string; version: string } | null;
+  creation_authorized: false;
+}
+
+export interface PlanPublicationInput {
+  files?: Record<string, Record<string, unknown>>;
+  project_files?: Record<string, Record<string, unknown>>;
+  publication_mode?: PublicationMode;
+}
+
+/** Explicit rename. The service refuses this before any write. */
+export interface DeclarationRename {
+  from: string;
+  to: string;
+}
+
+/**
+ * POST /workflows/projects/{project_id}/declarations.
+ * `targets` names project-root Shape and contract files. Workflow files are rejected.
+ */
+export interface PublishDeclarationsInput {
+  targets: string[];
+  project_files?: Record<string, Record<string, unknown>>;
+  publication_mode?: PublicationMode;
+  /** Digest from a dry run of this operation. Draft ignores it. */
+  expected_plan_digest?: string;
+  /** target path → content_hash from that same dry run. */
+  expected_content_hashes?: Record<string, string>;
+  dry_run?: boolean;
+  /** Refused with publication_removal_unsupported before any write. */
+  remove_targets?: string[];
+  /** Refused with publication_rename_unsupported before any write. */
+  renames?: DeclarationRename[];
+}
+
+export interface AffectedDeclaration {
+  target: string;
+  kind: 'schema' | 'contract';
+  decision: PublicationDecision;
+  schema_id: string | null;
+  schema_version_id: string | null;
+  contract_id: string | null;
+  data_product_id: string | null;
+  version: string | null;
+}
+
+export interface PublishDeclarationsResult {
+  dry_run: boolean;
+  wrote: boolean;
+  workflow_writes: number;
+  publication_plan: PublicationPlan | null;
+  affected: AffectedDeclaration[];
+}
+
 export interface SaveWorkflowBundleInput {
   /** Select the Instance whose workspace receives this bundle. */
   instance_id?: string;
@@ -184,6 +305,12 @@ export interface SaveWorkflowBundleInput {
   dry_run?: boolean;
   /** Project-root schemas/{id}.json and contracts/{id}.json. */
   project_files?: Record<string, Record<string, unknown>>;
+  /** `strict` checks the plan digest before any write. Omit for draft save. */
+  publication_mode?: PublicationMode;
+  /** Digest from plan_publication. The server rejects a stale preview. */
+  expected_plan_digest?: string;
+  /** target path → content_hash from the same plan. */
+  expected_content_hashes?: Record<string, string>;
 }
 
 export interface WorkflowBundleCreatedEntity {
@@ -207,6 +334,8 @@ export interface SaveWorkflowBundleResult {
   relationship_errors?: WorkflowBundleValidationError[];
   topology_errors?: WorkflowBundleValidationError[];
   validation_error?: string;
+  /** Present when the save ran a publication plan (strict, or a dry run that previews one). */
+  publication_plan?: PublicationPlan;
 }
 
 export interface SaveWorkflowBundleResponse {
