@@ -152,6 +152,7 @@ export const UnpublishedEntityKindSchema = z.enum([
   'transformation',
   'validation',
   'schema',
+  'contract',
   'module',
 ]);
 export type UnpublishedEntityKind = z.infer<typeof UnpublishedEntityKindSchema>;

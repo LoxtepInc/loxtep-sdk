@@ -605,14 +605,22 @@ export {
 } from "./project-workspace-inventory.js";
 export type {
   DiscoveredPackageFile,
+  LocalPackageDiscoveryScope,
   PushManifest,
 } from "./project-workspace-inventory.js";
 export {
   collectFlatBundle,
+  collectProjectShapeContractFiles,
+  isProjectShapeContractPath,
+  listLocalContractPackageFiles,
   listLocalSchemaPackageFiles,
   listLocalWorkflowIds,
   listLocalWorkflowModuleFiles,
+  listProjectShapeContractFiles,
+  projectShapeContractKind,
+  PROJECT_SHAPE_CONTRACT_REL_PATTERN,
 } from "./workspace-package.js";
+export type { ProjectShapeContractKind } from "./workspace-package.js";
 
 export type { BuildFacade } from "./build.js";
 export type { DefineFacade } from "./define.js";

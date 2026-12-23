@@ -8,3 +8,11 @@ export {
   resetEntityValidatorsForTests,
 } from './validate-entity.js';
 export type { EntityValidationError, EntityValidationResult } from './validate-entity.js';
+export {
+  WORKSPACE_PII_CLASSIFICATIONS,
+  readWorkspaceFieldPii,
+} from './schema-field-pii.js';
+export type {
+  WorkspaceFieldPii,
+  WorkspacePiiClassification,
+} from './schema-field-pii.js';

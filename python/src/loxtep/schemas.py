@@ -22,6 +22,9 @@ class SchemaField(TypedDict):
     nullable: NotRequired[bool]
     description: NotRequired[str]
     constraints: NotRequired[dict[str, Any]]
+    # public, internal, confidential, restricted, or highly_restricted.
+    # Null omits the tier. Independent of any PII category.
+    pii_classification: NotRequired[Optional[str]]
 
 
 class DataProductSchema(TypedDict, total=False):

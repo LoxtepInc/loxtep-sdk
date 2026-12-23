@@ -6,6 +6,7 @@
 
 - `resolve_publication_target`, `plan_publication`, and strict `save_workflow_bundle` arguments `publication_mode`, `expected_plan_digest`, and `expected_content_hashes` on the sync and async workflows clients. The package version is unchanged. The next release after 0.12.9 carries this.
 - `publish_declarations` on the sync and async workflows clients posts `POST /workflows/projects/{project_id}/declarations` for named project-root Shapes and contracts. The package version is unchanged.
+- `SchemaField.pii_classification` may be `public`, `internal`, `confidential`, `restricted`, or `highly_restricted`. Workspace lint for that tier is in the Node SDK. This ships in the next Python release after 0.12.9. (LoxtepInc/loxtep#6337)
 
 ## [0.12.9] — 2026-12-19
 

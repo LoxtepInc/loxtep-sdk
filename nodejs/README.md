@@ -378,6 +378,10 @@ await client.build.targets.delete('dp_abc123', webhook.consumption_id);
 - **Typed errors** – `import { … } from '@loxtep/sdk/errors'`.
 - **API reference** – `pnpm run docs` (Typedoc).
 
+## Workspace Shape sensitivity
+
+A workspace Shape (`schemas/<id>.json` or `workflows/<id>/schemas/<id>.json`) may set `pii_classification` on a field to `public`, `internal`, `confidential`, `restricted`, or `highly_restricted`. `pii_type` names a category and does not select the tier. Omit the property, set it to null, or use a blank string to leave the tier unset. `loxtep lint`, and the same check inside `loxtep push` and `loxtep deploy`, rejects `is_pii: false` or `pii_tagged: false` combined with a tier, and rejects an unknown or non-string tier. A tier with neither flag is accepted and left as written. Packaging copies that string through unchanged. On publication the platform treats the field as PII.
+
 ## CLI reference
 
 | Command                                              | Description                                                        |

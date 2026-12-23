@@ -13,6 +13,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { prepareSchemaEntityForValidation } from "./schema-field-pii.js";
 import { EntityType, ENTITY_SCHEMA_FILES } from "./types.js";
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CJS interop, see comment above.
 import ajvLoader = require("./ajv-loader.cjs");
@@ -162,10 +163,18 @@ export function validateEntity(
   entityType: EntityType,
   entity: unknown,
 ): EntityValidationResult {
+  const prepared =
+    entityType === EntityType.SCHEMA
+      ? prepareSchemaEntityForValidation(entity)
+      : { entity, errors: [] };
   const validator = getValidator(entityType);
-  const valid = validator(entity);
-  if (!valid) {
-    return { valid: false, errors: mapAjvErrors(validator.errors) };
+  const schemaValid = validator(prepared.entity);
+  const errors = [
+    ...prepared.errors,
+    ...(schemaValid ? [] : mapAjvErrors(validator.errors)),
+  ];
+  if (errors.length > 0) {
+    return { valid: false, errors };
   }
   // JSON Schema draft-07 cannot compare sibling fields. A project principal
   // names the consuming project on consuming_project_id. project_id stays the
