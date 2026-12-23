@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Local→Cloud inventory and `loxtep status` / `status --unpublished` include project-root `contracts/{id}.json` through the same collector `loxtep push` uses (`listProjectShapeContractFiles`, `collectProjectShapeContractFiles`). An added, edited, renamed, or deleted root contract stays dirty against `.loxtep/push-manifest.json` until the next push. Workflow-local contracts stay on their workflow. Selecting a workflow still includes those project-root files and leaves other workflows out of that delta. (LoxtepInc/loxtep#6342)
+
 ## [0.15.17] - 2026-12-22
 
 ### Added

@@ -10,9 +10,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   collectFlatBundle,
-  listLocalSchemaPackageFiles,
+  isProjectShapeContractPath,
   listLocalWorkflowIds,
   listLocalWorkflowModuleFiles,
+  listProjectShapeContractFiles,
+  projectShapeContractKind,
 } from './workspace-package.js';
 import type {
   DeployedLayerState,
@@ -68,45 +70,93 @@ function entityKindFromBundleRel(relWithinWorkflow: string): UnpublishedEntityKi
   if (relWithinWorkflow.startsWith('data-products/')) return 'data_product';
   if (relWithinWorkflow.startsWith('transformations/')) return 'transformation';
   if (relWithinWorkflow.startsWith('validations/')) return 'validation';
+  if (relWithinWorkflow.startsWith('contracts/')) return 'contract';
   return 'workflow';
 }
 
 /**
- * Discover every path that would ship on next `loxtep push` (entity packages)
- * plus schema package JSON and code-first workflow modules for deploy awareness.
+ * Optional limit for {@link discoverLocalPackageFiles}.
+ * Omit `workflow_id` to discover every local workflow (status and the push manifest).
  */
-export function discoverLocalPackageFiles(projectDir: string): DiscoveredPackageFile[] {
+export interface LocalPackageDiscoveryScope {
+  /**
+   * Only this workflow's entity package and code-first module.
+   * Project-root `schemas/{id}.json` and `contracts/{id}.json` stay included:
+   * `loxtep push --workflow-id` still attaches them as `project_files`.
+   * A workflow id with no local package yields those project-root files only.
+   */
+  workflow_id?: string;
+}
+
+function scopedWorkflowId(scope?: LocalPackageDiscoveryScope): string | undefined {
+  const id = scope?.workflow_id?.trim();
+  return id ? id : undefined;
+}
+
+function workflowIdsForScope(projectDir: string, workflowId: string | undefined): string[] {
+  const ids = listLocalWorkflowIds(projectDir);
+  if (!workflowId) return ids;
+  return ids.includes(workflowId) ? [workflowId] : [];
+}
+
+/** True when a repo-relative path belongs to a selected-workflow discovery. */
+function pathInDiscoveryScope(path: string, workflowId: string | undefined): boolean {
+  if (!workflowId) return true;
+  if (isProjectShapeContractPath(path)) return true;
+  if (path.startsWith(`workflows/${workflowId}/`)) return true;
+  if (path === `workflows/${workflowId}.ts` || path === `workflows/${workflowId}.js`) return true;
+  return false;
+}
+
+/**
+ * Discover every path that would ship on next `loxtep push` (entity packages)
+ * plus the shared project-root schema and contract set and code-first workflow
+ * modules for deploy awareness.
+ *
+ * Project-root files come from {@link listProjectShapeContractFiles} — the same
+ * paths {@link collectProjectShapeContractFiles} parses into `project_files`.
+ * Pass `scope.workflow_id` to match a selected-workflow push without dropping
+ * those project-root files or pulling in another workflow's contracts.
+ */
+export function discoverLocalPackageFiles(
+  projectDir: string,
+  scope?: LocalPackageDiscoveryScope
+): DiscoveredPackageFile[] {
+  const workflowId = scopedWorkflowId(scope);
   const out: DiscoveredPackageFile[] = [];
 
-  for (const workflowId of listLocalWorkflowIds(projectDir)) {
-    const files = collectFlatBundle(projectDir, workflowId);
+  for (const id of workflowIdsForScope(projectDir, workflowId)) {
+    const files = collectFlatBundle(projectDir, id);
     for (const [rel, entity] of Object.entries(files)) {
-      const path = `workflows/${workflowId}/${rel}`;
+      const path = `workflows/${id}/${rel}`;
       out.push({
         path,
         entity_kind: entityKindFromBundleRel(rel),
-        workflow_id: workflowId,
+        workflow_id: id,
         content_sha256: hashStableJson(entity),
       });
     }
   }
 
   for (const name of listLocalWorkflowModuleFiles(projectDir)) {
+    const moduleId = name.replace(/\.(ts|js)$/, '');
+    if (workflowId && moduleId !== workflowId) continue;
     const path = `workflows/${name}`;
     const abs = join(projectDir, path);
     out.push({
       path,
       entity_kind: 'module',
-      workflow_id: name.replace(/\.(ts|js)$/, ''),
+      workflow_id: moduleId,
       content_sha256: hashRawBytes(readFileSync(abs)),
     });
   }
 
-  for (const rel of listLocalSchemaPackageFiles(projectDir)) {
+  for (const rel of listProjectShapeContractFiles(projectDir)) {
+    const kind = projectShapeContractKind(rel);
     const abs = join(projectDir, rel);
     out.push({
       path: rel,
-      entity_kind: 'schema',
+      entity_kind: kind === 'contract' ? 'contract' : 'schema',
       workflow_id: null,
       content_sha256: hashRawBytes(readFileSync(abs)),
     });
@@ -147,9 +197,9 @@ export function writePushManifestFromProjectDir(
   const discovered = discoverLocalPackageFiles(projectDir);
   const files: Record<string, string> = {};
   for (const f of discovered) {
-    // Manifest tracks push bundle paths only (entity packages + schemas).
-    // Code-first modules are deploy-only and still inventory'd but not required
-    // for Local→Cloud push equality.
+    // Manifest tracks push bundle paths only (entity packages + project-root
+    // schemas and contracts). Code-first modules are deploy-only and still
+    // inventory'd but not required for Local→Cloud push equality.
     if (f.entity_kind === 'module') continue;
     files[f.path] = f.content_sha256;
   }
@@ -169,6 +219,12 @@ export interface BuildLocalToCloudInventoryInput {
   cloud_workflow_ids?: string[] | null;
   /** When API list failed. */
   cloud_list_unavailable?: boolean;
+  /**
+   * When set, compare only that workflow's package plus project-root schemas
+   * and contracts. Other workflows stay out of the delta. Omit for project-wide
+   * status and the push manifest.
+   */
+  workflow_id?: string;
 }
 
 /**
@@ -178,9 +234,10 @@ export interface BuildLocalToCloudInventoryInput {
 export function buildLocalToCloudInventory(
   input: BuildLocalToCloudInventoryInput
 ): UnpublishedDelta {
-  const discovered = discoverLocalPackageFiles(input.projectDir).filter(
-    f => f.entity_kind !== 'module'
-  );
+  const workflowId = input.workflow_id?.trim() || undefined;
+  const discovered = discoverLocalPackageFiles(input.projectDir, {
+    workflow_id: workflowId,
+  }).filter(f => f.entity_kind !== 'module');
   const manifest = readPushManifest(input.projectDir);
   const changes: UnpublishedChangeItem[] = [];
   const localByPath = new Map(discovered.map(f => [f.path, f]));
@@ -218,6 +275,7 @@ export function buildLocalToCloudInventory(
       }
     }
     for (const path of manifestPaths) {
+      if (!pathInDiscoveryScope(path, workflowId)) continue;
       if (!localByPath.has(path)) {
         changes.push({
           path,
@@ -231,11 +289,14 @@ export function buildLocalToCloudInventory(
   }
 
   // Escalate: cloud workflows with no local package (won't be in next push).
-  if (input.cloud_workflow_ids && input.cloud_workflow_ids.length > 0) {
+  const cloudIds = workflowId
+    ? (input.cloud_workflow_ids ?? []).filter(id => id === workflowId)
+    : input.cloud_workflow_ids;
+  if (cloudIds && cloudIds.length > 0) {
     const localWf = new Set(
       discovered.map(f => f.workflow_id).filter((id): id is string => !!id)
     );
-    for (const id of input.cloud_workflow_ids) {
+    for (const id of cloudIds) {
       if (!localWf.has(id)) {
         changes.push({
           path: `workflows/${id}`,
@@ -338,7 +399,9 @@ export function buildCloudToDeployedInventory(
 }
 
 function entityKindFromFullPath(path: string): UnpublishedEntityKind {
-  if (path.startsWith('schemas/')) return 'schema';
+  const projectKind = projectShapeContractKind(path);
+  if (projectKind === 'schema') return 'schema';
+  if (projectKind === 'contract') return 'contract';
   const m = path.match(/^workflows\/[^/]+\/(.+)$/);
   if (m) return entityKindFromBundleRel(m[1]!);
   if (path.startsWith('workflows/') && /\.(ts|js)$/.test(path)) return 'module';
