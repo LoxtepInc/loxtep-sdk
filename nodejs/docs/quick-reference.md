@@ -227,16 +227,47 @@ pnpm exec loxtep config export --from-connector "<connector_id>" --format json
 
 ## Auth Precedence
 
-CLI and `fromWorkspace()` resolve tokens in this order:
+The CLI resolves tokens in this order:
 
 1. `LOXTEP_DEPLOY_TOKEN` (`lxdt_`, CI)
 2. `LOXTEP_API_TOKEN` (`lxat_`, long-lived process)
-3. `LOXTEP_AUTH_TOKEN` (CLI) / `LOXTEP_TOKEN` (auto-config env)
+3. `LOXTEP_AUTH_TOKEN`
 4. Project-local `.loxtep/credentials.json`
 5. `~/.loxtep/credentials.json` (from `loxtep login`)
 
-Pass `auth: { type: 'jwt', token }` or `auth: { type: 'api_token', token }`
-explicitly when constructing `LoxtepClient` in application code.
+`LoxtepClient.fromWorkspace()` resolves a JWT from `LOXTEP_TOKEN`, an explicit
+`token` option, or saved login credentials. It does not exchange deploy or API
+tokens. For an API token, construct a client with `auth: { type: 'api_token', token }`.
+
+### Deploy tokens in Node.js
+
+Use the same API base URL and project ID for the exchange and the client.
+The client uses the returned JWT and temporary AWS credentials to sign requests
+and sends the project ID on Shape and data contract reads.
+
+```ts
+import { exchangeDeployToken, LoxtepClient } from '@loxtep/sdk';
+
+const api_url = process.env.LOXTEP_API_URL ?? 'https://api.loxtep.io';
+const project_id = process.env.LOXTEP_PROJECT_ID!;
+const session = await exchangeDeployToken(api_url, process.env.LOXTEP_DEPLOY_TOKEN!, project_id, {
+  actor: process.env.LOXTEP_ACTOR,
+});
+const client = LoxtepClient.fromDeployTokenExchange(session, {
+  api_url,
+  project_id,
+  instance_id: process.env.LOXTEP_INSTANCE_ID,
+});
+
+const shape = await client.define.shapes.get(process.env.SHAPE_ID!);
+const contract = await client.define.data_contracts.get(process.env.CONTRACT_ID!);
+```
+
+Keep the token and session out of logs. The CLI renews its session automatically.
+For long-running Node.js jobs, repeat the exchange and rebuild the client before
+the earlier of the JWT lifetime (`session.expires_in` seconds from exchange) and
+the AWS expiration (`session.aws_credentials.expiration`). The client factory
+throws if the exchange lacks AWS credentials.
 
 ---
 

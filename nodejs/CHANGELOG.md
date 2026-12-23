@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Export `exchangeDeployToken`, `DeployTokenExchangeResponse` and `DeployTokenAwsCredentials` from `@loxtep/sdk` so CI scripts can create a signed client with `LoxtepClient.fromDeployTokenExchange()`.
+
 ## [0.15.16] - 2026-12-19
 
 ### Fixed

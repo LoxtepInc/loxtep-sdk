@@ -56,13 +56,13 @@ are no unauthenticated endpoints.
 | Surface | How auth is provided                                                                                                                      |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | **CLI** | `loxtep login` stores credentials in `./.loxtep/credentials.json` (cwd; `--global` for `~/.loxtep/`).                                     |
-| **SDK** | `LOXTEP_DEPLOY_TOKEN`, then `LOXTEP_API_TOKEN`, then `LOXTEP_AUTH_TOKEN`, then project-local and global `credentials.json`. A long-lived process passes `auth: { type: 'api_token', token }`. |
+| **SDK** | Use `LoxtepClient.fromWorkspace()` for a login, `exchangeDeployToken()` for CI, or `auth: { type: 'api_token', token }` for an API token. |
 | **MCP** | OAuth 2.1 + PKCE against `https://mcp.loxtep.io/ai/mcp/stream`. The browser flow runs on first connect; tokens refresh in the background. |
 
-SDK auth precedence: `LOXTEP_DEPLOY_TOKEN` → `LOXTEP_API_TOKEN` →
+CLI auth precedence: `LOXTEP_DEPLOY_TOKEN` → `LOXTEP_API_TOKEN` →
 `LOXTEP_AUTH_TOKEN` → `.loxtep/credentials.json` → `~/.loxtep/credentials.json`.
-When a workspace exists, the SDK also auto-resolves `api_url`, `project_id`, and
-`instance_id` from `.loxtep/project.json`.
+`LoxtepClient.fromWorkspace()` resolves workspace settings and a JWT. It does
+not exchange deploy or API tokens.
 
 ### CI deploy tokens (headless, no browser/MFA)
 
@@ -95,6 +95,10 @@ The CLI performs the exchange for you. It returns a
 project-scoped JWT **and** short-lived AWS credentials, so the SDK signs the
 IAM-gated data plane exactly as an interactive session does. A revoked deploy
 token, or one whose owner left the org, fails the next exchange.
+
+In Node.js, import `exchangeDeployToken` and `LoxtepClient` from `@loxtep/sdk`.
+Pass the exchange result to `LoxtepClient.fromDeployTokenExchange()` with
+the same project ID. See the [signed catalog read example](docs/quick-reference.md#deploy-tokens-in-nodejs).
 
 `loxtep deploy-tokens list` and `loxtep deploy-tokens revoke <deploy_token_id>`
 manage tokens already issued. List never prints the secret. Omit `--project-id`
