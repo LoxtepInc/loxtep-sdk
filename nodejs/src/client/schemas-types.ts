@@ -11,6 +11,17 @@ export interface SchemaField {
   nullable?: boolean;
   description?: string;
   constraints?: Record<string, unknown>;
+  /**
+   * Sensitivity tier. Independent of any PII category.
+   * Null omits the tier. A blank string is omitted by workspace lint.
+   */
+  pii_classification?:
+    | 'public'
+    | 'internal'
+    | 'confidential'
+    | 'restricted'
+    | 'highly_restricted'
+    | null;
   [key: string]: unknown;
 }
 

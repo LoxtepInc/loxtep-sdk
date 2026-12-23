@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Workspace Shape fields accept `pii_classification`: `public`, `internal`, `confidential`, `restricted`, or `highly_restricted`. `loxtep lint` and the push and deploy preflight accept a tier, including when `pii_type` names a different category. Null, a missing property, or a blank string omits the tier. `is_pii: false` or `pii_tagged: false` with a tier is rejected. An unknown or non-string tier is rejected. A tier with neither flag stays valid in the file; `readWorkspaceFieldPii` reports `pii_tagged: true` for that field. `loxtep push` copies the tier through unchanged. Vendored `schema.json` is the platform blob `9ad199e606ddd1f540a2e66416a50c31298848a1` from LoxtepInc/loxtep `fec8d12b17ef8a25e3d493ed720028d4ad5680cf`. The other entity schemas stay pinned to `1c814673b115871c385b7f4f09b64fca9f1f1808`. This ships in the next `@loxtep/sdk` release after 0.15.17. (LoxtepInc/loxtep#6337)
+
 ## [0.15.17] - 2026-12-22
 
 ### Added
