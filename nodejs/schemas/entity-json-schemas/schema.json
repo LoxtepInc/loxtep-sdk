@@ -124,6 +124,18 @@
               "other"
             ]
           },
+          "pii_classification": {
+            "type": ["string", "null"],
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "restricted",
+              "highly_restricted",
+              null
+            ],
+            "description": "Sensitivity tier for this field: public, internal, confidential, restricted, or highly_restricted. Independent of pii_type. Null omits the tier. A tier requires the field to be PII."
+          },
           "fields": {
             "type": ["array", "null"],
             "items": {
@@ -138,7 +150,19 @@
             }
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "pii_classification": { "type": "string" }
+          },
+          "required": ["pii_classification"]
+        },
+        "then": {
+          "not": {
+            "properties": { "is_pii": { "const": false } },
+            "required": ["is_pii"]
+          }
+        }
       },
       "minItems": 0,
       "description": "Schema field definitions"

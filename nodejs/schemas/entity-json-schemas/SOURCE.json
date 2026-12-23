@@ -20,7 +20,7 @@
     "odps-product.json": "53b8eb5eb070d0d1e60a91fe908e038ee3e5d599",
     "projection.json": "7cd7364771a91ffb7c8ede694b2782b92146b2b4",
     "quality-rule.json": "be2998498fbf1461698ab1cd1031a5779436900d",
-    "schema.json": "38940cc4e8b59a70cf44699459af0b8a09f0fc52",
+    "schema.json": "9ad199e606ddd1f540a2e66416a50c31298848a1",
     "transformation.json": "e91049d7b58a52af962f731fd4b6cb1914a40ec1",
     "validation.json": "c0460173e453d284fb2dc8497b319fa2dbfc6c1c",
     "webhook-ingress-bindings-manifest.json": "8265dc80294b986cc57e4fc355e8af29db142fa0",
