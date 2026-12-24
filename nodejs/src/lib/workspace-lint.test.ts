@@ -617,3 +617,88 @@ describe('routing every shipped schema + unrecognised files (LoxtepInc/loxtep#30
     );
   });
 });
+
+describe('multi-input query trigger and workflow evaluator (LoxtepInc/loxtep#6376)', () => {
+  const SOURCE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01';
+  const EXTRA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02';
+  const SINK = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03';
+  const RULE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa04';
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'loxtep-lint-query-trigger-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('accepts input_data_product_ids and an evaluator without catalog condition or threshold', () => {
+    writeJson(dir, `workflows/${WF}/workflow.json`, {
+      ...baseWorkflow(),
+      trigger: {
+        query_trigger: {
+          data_product_id: SOURCE,
+          input_data_product_ids: [EXTRA],
+          query: 'SELECT a.id FROM primary_dp a LEFT JOIN other_dp b ON a.id = b.id',
+          primary_key: ['id'],
+        },
+      },
+    });
+    writeJson(dir, `workflows/${WF}/data-products/${SINK}.json`, {
+      data_product_id: SINK,
+      organization_id: ORG,
+      workflow_id: WF,
+      name: 'materialized-orders',
+      status: 'draft',
+      created_at: NOW,
+      updated_at: NOW,
+    });
+    writeJson(dir, `workflows/${WF}/quality-rules/${RULE}.json`, {
+      quality_rule_id: RULE,
+      organization_id: ORG,
+      project_id: PROJECT,
+      workflow_id: WF,
+      data_product_id: SINK,
+      name: 'Evaluate materialized orders',
+      rule_type: 'completeness',
+      rules: {},
+      severity: 'warning',
+      upstream_entity_id: SINK,
+      upstream_entity_type: 'data-products',
+      created_at: NOW,
+      updated_at: NOW,
+    });
+
+    const result = lintLocalPackage({ projectDir: dir, workflow_id: WF });
+    expect(result.issues).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects a duplicate input pin and an unknown query_trigger field', () => {
+    writeJson(dir, `workflows/${WF}/workflow.json`, {
+      ...baseWorkflow(),
+      trigger: {
+        query_trigger: {
+          data_product_id: SOURCE,
+          input_data_product_ids: [EXTRA, EXTRA],
+          query: 'SELECT id FROM primary_dp',
+          primary_key: ['id'],
+          not_a_query_trigger_field: true,
+        },
+      },
+    });
+
+    const result = lintLocalPackage({ projectDir: dir, workflow_id: WF });
+    expect(result.ok).toBe(false);
+    const messages = result.issues
+      .filter(issue => issue.path.includes('workflow.json/trigger/query_trigger'))
+      .map(issue => issue.message);
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('duplicate'),
+        'must NOT have additional properties',
+      ])
+    );
+  });
+});

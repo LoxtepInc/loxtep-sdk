@@ -135,6 +135,15 @@
                 "minLength": 1
               },
               "minItems": 1
+            },
+            "input_data_product_ids": {
+              "type": "array",
+              "description": "Other current products the SELECT reads, besides data_product_id. Each id is pinned so a shared name cannot resolve to a different product.",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "uniqueItems": true
             }
           },
           "required": ["data_product_id", "query", "primary_key"],

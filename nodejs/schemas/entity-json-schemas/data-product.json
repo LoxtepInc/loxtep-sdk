@@ -265,6 +265,18 @@
         { "type": "string", "minLength": 1 }
       ]
     },
+    "storage": {
+      "type": "object",
+      "description": "Design-time storage declaration. iceberg_enabled requests Iceberg for this data product. Unknown storage fields are refused.",
+      "required": ["iceberg_enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "iceberg_enabled": {
+          "type": "boolean",
+          "description": "Whether this data product requests Iceberg storage."
+        }
+      }
+    },
     "published_access_methods": {
       "type": "array",
       "description": "Design-time permitted consumption methods (D3). Baseline event_stream (data product trigger) is always effective even when omitted; sync coalesces it into data_products.delivery.",

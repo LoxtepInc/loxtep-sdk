@@ -90,14 +90,20 @@ describe('grant schema project principals', () => {
     expect(JSON.stringify(result.errors)).not.toContain('additionalProperty');
   });
 
-  it.each(['sql', 'api_endpoint', 'webhook', 'export'])(
-    'rejects party_subject_type project when access_method is %s',
+  it.each(['sql', 'api_endpoint', 'webhook', 'export', 'event_stream'])(
+    'accepts party_subject_type project when access_method is %s',
     access_method => {
       const result = validateEntity(EntityType.GRANT, projectGrant(1, { access_method }));
-      expect(result.valid).toBe(false);
-      expect(JSON.stringify(result.errors)).toContain('access_method');
+      expect(result.errors ?? []).toEqual([]);
+      expect(result.valid).toBe(true);
     }
   );
+
+  it('rejects an unknown access_method on a project principal', () => {
+    const result = validateEntity(EntityType.GRANT, projectGrant(1, { access_method: 'carrier_pigeon' }));
+    expect(result.valid).toBe(false);
+    expect(JSON.stringify(result.errors)).toContain('access_method');
+  });
 
   it('still accepts a domain principal on sql', () => {
     const result = validateEntity(EntityType.GRANT, {

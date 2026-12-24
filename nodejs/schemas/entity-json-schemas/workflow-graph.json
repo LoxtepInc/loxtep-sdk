@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://loxtep.io/schemas/workflow-graph.json",
   "title": "Workflow Graph",
-  "description": "Materialized read-only graph view for a workflow (flow). Built from per-entity S3 files; not a writable entity type.",
+  "description": "Materialized read-only graph view for a workflow (flow). get_graph and get_workflow_graph return this object. nodes is an object keyed by entity_id. Each edge uses from, to, and type. Built from per-entity S3 files; not a writable entity type.",
   "type": "object",
   "required": [
     "workflow_id",
@@ -59,7 +59,11 @@
         "properties": {
           "from": { "type": "string" },
           "to": { "type": "string" },
-          "type": { "type": "string", "enum": ["upstream"] }
+          "type": { "type": "string", "enum": ["upstream"] },
+          "label": {
+            "type": "string",
+            "enum": ["approved", "rejected", "error"]
+          }
         }
       }
     },
