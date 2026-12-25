@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `loxtep lint` accepts a saved multi-input Query Trigger (`trigger.query_trigger.input_data_product_ids`) and a workflow quality evaluator (`rules`, `upstream_entity_id`, `upstream_entity_type`, `upstream_label`, severity `warning`) that omits catalog `condition` and `threshold`. Vendored entity schemas are resynced from LoxtepInc/loxtep `fd46f841f69b1e836a8390d5da2857ed305dbfb7`. That pin also includes data-product `storage.iceberg_enabled`, a project delivery grant that is not limited to `event_stream`, and workflow-graph edge `label`. Duplicate pins and unknown Query Trigger fields still fail lint. (LoxtepInc/loxtep#6376)
+
 ## [0.15.18] - 2026-12-23
 
 ### Added

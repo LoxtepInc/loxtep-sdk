@@ -49,12 +49,12 @@
     "party_subject_type": {
       "type": "string",
       "enum": ["user", "organization", "domain", "external", "project"],
-      "description": "Consumer principal type. project is one consuming project, identified by consuming_project_id, and is valid only when access_method is event_stream."
+      "description": "Consumer principal type. project is one consuming project, identified by consuming_project_id."
     },
     "consuming_project_id": {
       "type": ["string", "null"],
       "format": "uuid",
-      "description": "Id of the project that consumes this product. Required when party_subject_type is project, together with project_id, and only when access_method is event_stream. consuming_project_id must differ from project_id. list_delivery_grants returns this field with the destination connection_id."
+      "description": "Id of the project that consumes this product. Required when party_subject_type is project, together with project_id. consuming_project_id must differ from project_id. list_delivery_grants returns this field with the destination connection_id."
     },
     "user_id": {
       "type": ["string", "null"],
@@ -175,15 +175,12 @@
   "allOf": [
     {
       "if": {
-        "properties": {
-          "party_subject_type": { "const": "project" }
-        },
+        "properties": { "party_subject_type": { "const": "project" } },
         "required": ["party_subject_type"]
       },
       "then": {
         "required": ["consuming_project_id", "project_id"],
         "properties": {
-          "access_method": { "const": "event_stream" },
           "consuming_project_id": { "type": "string", "format": "uuid" },
           "project_id": { "type": "string", "format": "uuid" }
         }

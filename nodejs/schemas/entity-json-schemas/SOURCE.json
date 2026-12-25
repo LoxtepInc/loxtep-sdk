@@ -1,7 +1,7 @@
 {
   "repository": "LoxtepInc/loxtep",
   "path": "platform-backend/_core/src/workspace/entity-json-schemas",
-  "commit": "1c814673b115871c385b7f4f09b64fca9f1f1808",
+  "commit": "fd46f841f69b1e836a8390d5da2857ed305dbfb7",
   "files": {
     "agent.json": "894158338a8bd3b08b7a042006be0d669aa0fe56",
     "approval.json": "37cad8aff6e250be2bc8ccb966d97018d48f0663",
@@ -12,19 +12,19 @@
     "contract.json": "04fec0f7f4c26890e8163d88770a5613316b245d",
     "data-product-runtime-slots-manifest.json": "a0390c75a063835b4193421e948b7f60f3c5b8bc",
     "data-product-siblings-manifest.json": "b9386dd84ed0bdfebcab2c77c7268ec92759ecd4",
-    "data-product.json": "6b759ed1df616ae2df370b71b8cf78fb2f240270",
+    "data-product.json": "c6483b98235db190d191a925514a818dfa6f1702",
     "delivery-grant-instance-overlays-manifest.json": "8634c3061c90df723cac360da973cd02eb4298c2",
     "domain.json": "42e83648bdebec54fabdb1ba9f7d7a1369f3ba05",
     "export.json": "fc6abfbb7d4dbec7a1f97d9d8a74627f65ce20ae",
-    "grant.json": "6e413d19524ad07c0b4a47acd47707b410465a77",
+    "grant.json": "3cacf6e889e6ed66ce3ceef2b97b979f31353021",
     "odps-product.json": "53b8eb5eb070d0d1e60a91fe908e038ee3e5d599",
     "projection.json": "7cd7364771a91ffb7c8ede694b2782b92146b2b4",
-    "quality-rule.json": "be2998498fbf1461698ab1cd1031a5779436900d",
+    "quality-rule.json": "4a34c769c4bf9b86f0cbb0d9ac6d2772f03e417f",
     "schema.json": "9ad199e606ddd1f540a2e66416a50c31298848a1",
     "transformation.json": "e91049d7b58a52af962f731fd4b6cb1914a40ec1",
     "validation.json": "c0460173e453d284fb2dc8497b319fa2dbfc6c1c",
     "webhook-ingress-bindings-manifest.json": "8265dc80294b986cc57e4fc355e8af29db142fa0",
-    "workflow-graph.json": "3b761f4768e52c132207780c61bcfe05c520dd65",
-    "workflow.json": "afe25e55833ac957bdcd62d32e6c9df83779c54b"
+    "workflow-graph.json": "742f313de0ba3b92aee740efd1c9f53550b9e636",
+    "workflow.json": "1213976a339303449085c293eae1c5d982138104"
   }
 }

@@ -9,8 +9,6 @@
     "organization_id",
     "name",
     "rule_type",
-    "condition",
-    "threshold",
     "severity",
     "created_at",
     "updated_at"
@@ -39,7 +37,29 @@
     "data_product_id": {
       "type": ["string", "null"],
       "format": "uuid",
-      "description": "Reference to data product this rule applies to (null for reusable rules)"
+      "description": "Data product whose effective inherited and product-owned rules this evaluator covers. Null for a reusable catalog rule that is not a workflow node."
+    },
+    "upstream_entity_id": {
+      "type": ["string", "null"],
+      "format": "uuid",
+      "description": "Workflow node that writes the stream this evaluator subscribes to. Keeps the reader and publisher ids unchanged."
+    },
+    "upstream_entity_type": {
+      "type": ["string", "null"],
+      "enum": [
+        "connections",
+        "transformations",
+        "validations",
+        "data-products",
+        "approvals",
+        null
+      ],
+      "description": "Entity type of upstream_entity_id"
+    },
+    "upstream_label": {
+      "type": ["string", "null"],
+      "enum": ["approved", "rejected", "error", null],
+      "description": "Labeled edge when the upstream node is an approval (approved or rejected)."
     },
     "name": {
       "type": "string",
@@ -65,10 +85,15 @@
       ],
       "description": "Type of quality rule"
     },
+    "rules": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Evaluator payload. Use an empty object when this node covers the product's effective rules and does not copy a catalog condition or threshold."
+    },
     "condition": {
       "type": "string",
       "minLength": 1,
-      "description": "SQL-like expression or validation condition (e.g., 'field IS NOT NULL', 'field > 0')"
+      "description": "Catalog condition copied onto this node. Omit it when the node references the product's effective rules instead."
     },
     "threshold": {
       "type": "number",
@@ -76,8 +101,8 @@
     },
     "severity": {
       "type": "string",
-      "enum": ["critical", "high", "medium", "low"],
-      "description": "Severity level when rule fails"
+      "enum": ["critical", "high", "medium", "low", "warning"],
+      "description": "Severity when this rule fails. Workflow evaluators use warning."
     },
     "enabled": {
       "type": "boolean",
