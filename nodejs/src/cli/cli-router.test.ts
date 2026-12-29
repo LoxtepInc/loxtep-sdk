@@ -742,7 +742,7 @@ describe('runCli router', () => {
     await runCli(['projects', 'list']);
     expect(runProjectsList).toHaveBeenCalled();
     await runCli(['projects', 'get', 'p-1']);
-    expect(runProjectsGet).toHaveBeenCalled();
+    expect(runProjectsGet).toHaveBeenCalledWith('p-1', { debug: false });
     await runCli(['projects', 'link', 'p-1']);
     expect(runProjectsLink).toHaveBeenCalled();
     await runCli(['projects', 'changes']);
@@ -755,6 +755,39 @@ describe('runCli router', () => {
     expect(runProjectsGithubPushCmd).toHaveBeenCalled();
   });
 
+  it('projects get --project-id uses the flag value, not the flag name', async () => {
+    await runCli(['projects', 'get', '--project-id', 'p-flag']);
+    expect(runProjectsGet).toHaveBeenCalledTimes(1);
+    expect(runProjectsGet).toHaveBeenCalledWith('p-flag', { debug: false });
+    expect(runProjectsGet).not.toHaveBeenCalledWith('--project-id', expect.anything());
+  });
+
+  it('projects get rejects a flag used as the positional id', async () => {
+    const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await runCli(['projects', 'get', '--debug']);
+    expect(runProjectsGet).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('projects get --project-id without a value fails locally', async () => {
+    const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await runCli(['projects', 'get', '--project-id']);
+    expect(runProjectsGet).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('projects get rejects disagreeing positional id and --project-id', async () => {
+    const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await runCli(['projects', 'get', 'p-1', '--project-id', 'p-2']);
+    expect(runProjectsGet).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
 
   it('usage and validation error branches', async () => {
     const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
