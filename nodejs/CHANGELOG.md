@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.20] - 2026-12-29
+
+### Fixed
+
+- `loxtep projects get --project-id <id>` reads the project id from the flag. A flag is never sent as the `GET /workflows/projects/{project_id}` path parameter. `projects get --debug` and `projects get --project-id` with no value exit locally with usage.
+
+Ships in `@loxtep/sdk` 0.15.20. Python is unchanged at 0.12.10.
+
 ## [0.15.19] - 2026-12-25
 
 ### Fixed

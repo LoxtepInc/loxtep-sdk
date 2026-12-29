@@ -462,8 +462,46 @@ export async function runCli(argv: string[]): Promise<void> {
             debug: args.includes("--debug"),
             source: getArg("--source"),
         });
-        } else if (sub === "get" && args[2]) {
-          await runProjectsGet(args[2], { debug: args.includes("--debug") });
+        } else if (sub === "get") {
+          const positionalId =
+            args[2] && !args[2].startsWith("--") ? args[2] : undefined;
+          const flagId = getArg("--project-id");
+          const flagIdValid =
+            flagId !== undefined && flagId !== "" && !flagId.startsWith("--")
+              ? flagId
+              : undefined;
+          if (flagId !== undefined && flagIdValid === undefined) {
+            console.error(
+              "Usage: loxtep projects get <id> | projects get --project-id <id>",
+            );
+            process.exitCode = 1;
+          } else if (
+            positionalId &&
+            flagIdValid &&
+            positionalId !== flagIdValid
+          ) {
+            console.error(
+              "projects get: positional <id> and --project-id must match",
+            );
+            process.exitCode = 1;
+          } else if (positionalId || flagIdValid) {
+            const projectId = positionalId ?? flagIdValid;
+            if (!projectId) {
+              console.error(
+                "Usage: loxtep projects get <id> | projects get --project-id <id>",
+              );
+              process.exitCode = 1;
+            } else {
+              await runProjectsGet(projectId, {
+                debug: args.includes("--debug"),
+              });
+            }
+          } else {
+            console.error(
+              "Usage: loxtep projects get <id> | projects get --project-id <id>",
+            );
+            process.exitCode = 1;
+          }
         } else if (sub === "link" && args[2] && !args[2].startsWith("--")) {
         await runProjectsLink(args[2], {
             path: getArg("--path"),
@@ -497,7 +535,7 @@ export async function runCli(argv: string[]): Promise<void> {
         });
       } else {
         console.error(
-            "Usage: loxtep projects list [--source local|remote|all] | projects get <id> | projects link <id|name> [--path <dir>] | projects changes [--json] | projects clone <id|name> [dir] | projects pull --instance-id <uuid> [--commit-sha] [--branch] | projects push",
+            "Usage: loxtep projects list [--source local|remote|all] | projects get <id> | projects get --project-id <id> | projects link <id|name> [--path <dir>] | projects changes [--json] | projects clone <id|name> [dir] | projects pull --instance-id <uuid> [--commit-sha] [--branch] | projects push",
         );
         process.exitCode = 1;
       }

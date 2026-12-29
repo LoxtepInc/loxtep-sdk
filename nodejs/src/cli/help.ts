@@ -41,7 +41,7 @@ Workspace
   generate           Emit typed workspace artifact (.loxtep/generated/index.ts)
   setup [--template shopify-orders]
                      Provision sample resources for a bundled template (idempotent)
-  projects list [--source local|remote|all] | get <id> | link <id|name> [--path <dir>]
+  projects list [--source local|remote|all] | get <id> | get --project-id <id> | link <id|name> [--path <dir>]
                      | changes [--json] | clone <id|name> [dir]
                      | pull --instance-id <uuid> [--commit-sha] [--branch] | push
                      List/get/link/clone org projects. changes = unpublished inventory

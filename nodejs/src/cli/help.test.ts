@@ -25,7 +25,7 @@ describe('CLI help', () => {
     expect(CLI_HELP).toContain('attach [--instance <id>]');
     expect(CLI_HELP).toContain('status [--json]');
     expect(CLI_HELP).toContain(
-      'projects list [--source local|remote|all] | get <id> | link <id|name> [--path <dir>]'
+      'projects list [--source local|remote|all] | get <id> | get --project-id <id> | link <id|name> [--path <dir>]'
     );
     expect(CLI_HELP).toContain(
       '| pull --instance-id <uuid> [--commit-sha] [--branch] | push'
