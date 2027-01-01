@@ -33,6 +33,8 @@ describe('workflows query_trigger MCP methods', () => {
       project_id: 'pppppppp-1111-1111-1111-111111111111',
       query: 'SELECT 1',
       primary_key: ['city'],
+      mode: 'incremental',
+      incremental: { start_at: '2026-01-01T00:00:00Z', max_window: '30 days' },
       limit: 5,
     });
 
@@ -44,6 +46,8 @@ describe('workflows query_trigger MCP methods', () => {
         project_id: 'pppppppp-1111-1111-1111-111111111111',
         query: 'SELECT 1',
         primary_key: ['city'],
+        mode: 'incremental',
+        incremental: { start_at: '2026-01-01T00:00:00Z', max_window: '30 days' },
         limit: 5,
       },
     });

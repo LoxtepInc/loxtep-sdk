@@ -2,6 +2,7 @@
  * CLI: loxtep workflows list | get <id> | create ... | deploy (backend workflows MS).
  */
 
+import type { QueryTriggerIncrementalSettings, QueryTriggerMode } from '../../client/workflows.js';
 import { toWorkflowListSummary } from '../../client/list-summaries.js';
 import { mapListSummaries, printCliListOutput } from '../cli-list-output.js';
 import { requireCliClient } from '../create-cli-client.js';
@@ -144,6 +145,8 @@ export async function runWorkflowsPreviewQueryTrigger(
     project_id?: string;
     query?: string;
     primary_key?: string[];
+    mode?: QueryTriggerMode;
+    incremental?: QueryTriggerIncrementalSettings;
     limit?: number;
   },
   options: WorkflowsCmdOptions = {}
@@ -151,7 +154,7 @@ export async function runWorkflowsPreviewQueryTrigger(
   const { client } = await requireCliClient(options);
   if (!params.workflow_id) {
     console.error(
-      'Usage: loxtep workflows preview-query-trigger --workflow-id <uuid> [--project-id <uuid>] [--query <sql>] [--limit N] [--primary-key a,b]'
+      'Usage: loxtep workflows preview-query-trigger --workflow-id <uuid> [--project-id <uuid>] [--query <sql>] [--limit N] [--primary-key a,b] [--mode snapshot|incremental|stream] [--start-at <iso>] [--max-window <duration>] [--overlap <duration>]'
     );
     process.exitCode = 1;
     return;
@@ -161,6 +164,8 @@ export async function runWorkflowsPreviewQueryTrigger(
     project_id: params.project_id,
     query: params.query,
     primary_key: params.primary_key,
+    mode: params.mode,
+    incremental: params.incremental,
     limit: params.limit,
   });
   console.log(JSON.stringify(result, null, 2));

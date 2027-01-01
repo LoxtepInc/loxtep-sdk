@@ -1,7 +1,7 @@
 {
   "repository": "LoxtepInc/loxtep",
   "path": "platform-backend/_core/src/workspace/entity-json-schemas",
-  "commit": "fd46f841f69b1e836a8390d5da2857ed305dbfb7",
+  "commit": "deff955f5886b8147b0e815ac61c6ef21188e328",
   "files": {
     "agent.json": "894158338a8bd3b08b7a042006be0d669aa0fe56",
     "approval.json": "37cad8aff6e250be2bc8ccb966d97018d48f0663",
@@ -25,6 +25,6 @@
     "validation.json": "c0460173e453d284fb2dc8497b319fa2dbfc6c1c",
     "webhook-ingress-bindings-manifest.json": "8265dc80294b986cc57e4fc355e8af29db142fa0",
     "workflow-graph.json": "742f313de0ba3b92aee740efd1c9f53550b9e636",
-    "workflow.json": "1213976a339303449085c293eae1c5d982138104"
+    "workflow.json": "adbf9ae235464dc06f2a8def100456f52eda3ad2"
   }
 }

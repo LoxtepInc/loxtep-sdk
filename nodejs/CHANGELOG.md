@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.15.21] - 2027-01-01
+
+### Added
+
+- `trigger.query_trigger.mode` in `workflow.json`: `snapshot` (default) expects the full result and withdraws keys it stops returning, `incremental` expects only rows changed between `{{from}}` and `{{to}}` and withdraws nothing, `stream` writes each row as its own event. `incremental` needs `incremental: { start_at, max_window?, overlap? }`. `loxtep lint` accepts all three. Vendored entity schemas are resynced from LoxtepInc/loxtep `deff955f5886b8147b0e815ac61c6ef21188e328`. (LoxtepInc/loxtep#6500)
+- `client.build.workflows.preview_query_trigger` accepts `mode` and `incremental`, to try settings before saving them. CLI: `--mode`, `--start-at`, `--max-window` and `--overlap` on `workflows preview-query-trigger`.
+
+Ships in `@loxtep/sdk` 0.15.21 and Python `loxtep` 0.12.11.
+
 ## [0.15.20] - 2026-12-29
 
 ### Fixed

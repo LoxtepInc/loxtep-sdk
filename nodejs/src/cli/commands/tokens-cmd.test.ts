@@ -119,7 +119,7 @@ describe('api-tokens and deploy-tokens', () => {
         name: 'hook',
         role_id: ROLE,
         role_name: 'engineer',
-        expires_at: '2027-01-01T00:00:00.000Z',
+        expires_at: '2099-01-01T00:00:00.000Z',
         created_at: '2026-12-09T00:00:00.000Z',
         raw_key: 'lxat_other',
       },
@@ -133,7 +133,7 @@ describe('api-tokens and deploy-tokens', () => {
         '--role',
         ROLE,
         '--expires-at',
-        '2027-01-01T00:00:00.000Z',
+        '2099-01-01T00:00:00.000Z',
         '--organization-id',
         ORG,
       ],
@@ -145,7 +145,7 @@ describe('api-tokens and deploy-tokens', () => {
     expect(calls[0]?.body).toMatchObject({
       name: 'hook',
       role_id: ROLE,
-      expires_at: '2027-01-01T00:00:00.000Z',
+      expires_at: '2099-01-01T00:00:00.000Z',
     });
   });
 

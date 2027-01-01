@@ -119,6 +119,7 @@ Build & deploy
                      Deploy the whole project, not a single workflow. No workflow ID is accepted.
                      --expected-environment-key rejects an Instance environment_key mismatch.
   workflows preview-query-trigger --workflow-id <uuid> [--project-id] [--query] [--limit] [--primary-key]
+                     [--mode snapshot|incremental|stream] [--start-at] [--max-window] [--overlap]
                      Dry-run SELECT sample for enrichment query_trigger
   workflows run-query-trigger --workflow-id <uuid> [--project-id] [--sink-data-product-id]
                      On-demand invoke of deployed query_trigger producer
