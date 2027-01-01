@@ -187,7 +187,7 @@ loxtep workflows list --project-id <id>
 loxtep workflows get <id>
 loxtep workflows create --name <n> --project-id <id> [--template-id <id>]
 loxtep workflows deploy --project-id <id> [--instance-id <id>]
-loxtep workflows preview-query-trigger --workflow-id <uuid> [--query <sql>] [--limit N] [--primary-key a,b]
+loxtep workflows preview-query-trigger --workflow-id <uuid> [--query <sql>] [--limit N] [--primary-key a,b] [--mode snapshot|incremental|stream] [--start-at <iso>] [--max-window <duration>] [--overlap <duration>]
 loxtep workflows run-query-trigger --workflow-id <uuid> [--sink-data-product-id <uuid>]
 loxtep approval add --workflow <id> --after <entity-id> --name <n> --channel <c> --timeout-hours <n>
 

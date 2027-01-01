@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.12.11] — 2027-01-01
+
+### Added
+
+- `preview_query_trigger` accepts `mode` (`snapshot`, `incremental` or `stream`) and `incremental` (`start_at`, optional `max_window` and `overlap`) on the sync and async workflows clients, to try settings before saving them. Ships in 0.12.11. (LoxtepInc/loxtep#6500)
+
 ## [0.12.10] — 2026-12-23
 
 ### Added

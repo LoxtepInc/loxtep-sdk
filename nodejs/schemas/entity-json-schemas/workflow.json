@@ -144,9 +144,42 @@
                 "format": "uuid"
               },
               "uniqueItems": true
+            },
+            "mode": {
+              "type": "string",
+              "enum": ["snapshot", "incremental", "stream"],
+              "description": "Omitted means snapshot. snapshot: the query returns the full result; rows are upserted by key and keys it no longer returns are removed from the sink. incremental: the query returns only what changed between {{from}} and {{to}}; rows are upserted by key and nothing is removed. stream: every row is written as its own event; nothing is compared or removed."
+            },
+            "incremental": {
+              "type": "object",
+              "description": "Window settings for mode incremental. The query must use {{from}} and {{to}}, unquoted.",
+              "properties": {
+                "start_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Where the first run begins. Changing it reloads from the new start."
+                },
+                "max_window": {
+                  "type": "string",
+                  "pattern": "^[0-9]+ (minute|hour|day)s?$",
+                  "description": "Longest span one run may cover, such as 30 days. Omit for no limit."
+                },
+                "overlap": {
+                  "type": "string",
+                  "pattern": "^[0-9]+ (minute|hour|day)s?$",
+                  "description": "How far before the last run each run re-reads, for rows that arrive late. Defaults to 1 hour."
+                }
+              },
+              "required": ["start_at"],
+              "additionalProperties": false
             }
           },
           "required": ["data_product_id", "query", "primary_key"],
+          "if": {
+            "properties": { "mode": { "const": "incremental" } },
+            "required": ["mode"]
+          },
+          "then": { "required": ["incremental"] },
           "additionalProperties": false
         }
       },

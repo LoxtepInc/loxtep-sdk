@@ -801,12 +801,24 @@ export async function runCli(argv: string[]): Promise<void> {
           : undefined;
           const limit =
             limitRaw != null && limitRaw !== "" ? Number(limitRaw) : undefined;
+          const mode = getArg("--mode");
+          const startAt = getArg("--start-at");
+          const maxWindow = getArg("--max-window");
+          const overlap = getArg("--overlap");
+          const hasWindow = Boolean(startAt || maxWindow || overlap);
+          const modeIsValid =
+            mode === undefined ||
+            mode === "snapshot" ||
+            mode === "incremental" ||
+            mode === "stream";
           if (
             !workflowId ||
+            !modeIsValid ||
+            (hasWindow && !startAt) ||
             (limitRaw != null && limitRaw !== "" && Number.isNaN(limit))
           ) {
           console.error(
-              "Usage: loxtep workflows preview-query-trigger --workflow-id <uuid> [--project-id <uuid>] [--query <sql>] [--limit N] [--primary-key a,b]",
+              "Usage: loxtep workflows preview-query-trigger --workflow-id <uuid> [--project-id <uuid>] [--query <sql>] [--limit N] [--primary-key a,b] [--mode snapshot|incremental|stream] [--start-at <iso>] [--max-window <duration>] [--overlap <duration>]",
           );
           process.exitCode = 1;
         } else {
@@ -815,6 +827,14 @@ export async function runCli(argv: string[]): Promise<void> {
               project_id: getArg("--project-id"),
             query,
             primary_key,
+            mode,
+            incremental: startAt
+              ? {
+                  start_at: startAt,
+                  ...(maxWindow ? { max_window: maxWindow } : {}),
+                  ...(overlap ? { overlap } : {}),
+                }
+              : undefined,
             limit,
           });
         }

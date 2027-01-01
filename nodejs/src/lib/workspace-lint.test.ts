@@ -675,6 +675,34 @@ describe('multi-input query trigger and workflow evaluator (LoxtepInc/loxtep#637
     expect(result.ok).toBe(true);
   });
 
+  it.each([
+    ['snapshot', { mode: 'snapshot' }, true],
+    ['stream', { mode: 'stream' }, true],
+    [
+      'incremental',
+      { mode: 'incremental', incremental: { start_at: NOW, max_window: '30 days', overlap: '1 hour' } },
+      true,
+    ],
+    ['incremental without window settings', { mode: 'incremental' }, false],
+    ['an unknown mode', { mode: 'append' }, false],
+  ])('lints query trigger mode: %s', (_name, settings, ok) => {
+    writeJson(dir, `workflows/${WF}/workflow.json`, {
+      ...baseWorkflow(),
+      trigger: {
+        query_trigger: {
+          data_product_id: SOURCE,
+          query: 'SELECT id FROM orders WHERE updated_at >= {{from}} AND updated_at < {{to}}',
+          primary_key: ['id'],
+          ...settings,
+        },
+      },
+    });
+    const issues = lintLocalPackage({ projectDir: dir, workflow_id: WF }).issues.filter(issue =>
+      issue.path.includes('workflow.json/trigger/query_trigger')
+    );
+    expect(issues.length === 0).toBe(ok);
+  });
+
   it('rejects a duplicate input pin and an unknown query_trigger field', () => {
     writeJson(dir, `workflows/${WF}/workflow.json`, {
       ...baseWorkflow(),

@@ -253,11 +253,22 @@ MCP `loxtep_build` ops for enrichment SQL derivation (`workflow.json` →
 
 | MCP operation | SDK | CLI |
 | --- | --- | --- |
-| `preview_query_trigger` | `client.build.workflows.preview_query_trigger({ workflow_id, query?, primary_key?, limit? })` | `loxtep workflows preview-query-trigger --workflow-id <uuid> [--query] [--limit] [--primary-key a,b]` |
+| `preview_query_trigger` | `client.build.workflows.preview_query_trigger({ workflow_id, query?, primary_key?, mode?, incremental?, limit? })` | `loxtep workflows preview-query-trigger --workflow-id <uuid> [--query] [--limit] [--primary-key a,b] [--mode] [--start-at] [--max-window] [--overlap]` |
 | `run_query_trigger` | `client.build.workflows.run_query_trigger({ workflow_id, query?, primary_key?, sink_data_product_id? })` | `loxtep workflows run-query-trigger --workflow-id <uuid> [--sink-data-product-id]` |
 
 The SDK and CLI run these as hosted `loxtep_build` operations (no separate SDK
 transport in this release). Requires a saved enrichment workflow with `trigger.query_trigger`.
+
+`trigger.query_trigger.mode` in `workflow.json` sets what a run does:
+
+| `mode` | The SELECT returns | What a run does |
+| --- | --- | --- |
+| `snapshot` (default) | The full result | Upserts by key and withdraws sink keys the SELECT stops returning |
+| `incremental` | Rows changed between `{{from}}` and `{{to}}` | Upserts by key and withdraws nothing. Needs `incremental: { start_at, max_window?, overlap? }` |
+| `stream` | Any rows | Writes each row as its own event |
+
+Pass `mode` (and `incremental`) to the preview to try settings before saving them.
+`run_query_trigger` always uses the deployed mode.
 
 ## Define: domain shapes (Phase 2)
 

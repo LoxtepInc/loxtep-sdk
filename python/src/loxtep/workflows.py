@@ -306,8 +306,16 @@ class WorkflowsApi:
         query: Optional[str] = None,
         primary_key: Optional[list[str]] = None,
         limit: Optional[int] = None,
+        mode: Optional[str] = None,
+        incremental: Optional[dict[str, str]] = None,
     ) -> Any:
-        """Dry-run SELECT sample for enrichment ``trigger.query_trigger``."""
+        """Dry-run SELECT sample for enrichment ``trigger.query_trigger``.
+
+        ``mode`` (``snapshot``, ``incremental`` or ``stream``) previews that mode
+        instead of the saved one. ``incremental`` needs
+        ``{"start_at": ..., "max_window": ..., "overlap": ...}``; only ``start_at``
+        is required.
+        """
         if not workflow_id:
             raise ValueError("workflow_id is required")
         args: dict[str, Any] = {"workflow_id": workflow_id}
@@ -317,6 +325,10 @@ class WorkflowsApi:
             args["primary_key"] = primary_key
         if limit is not None:
             args["limit"] = limit
+        if mode is not None:
+            args["mode"] = mode
+        if incremental is not None:
+            args["incremental"] = incremental
         return self._call_build("preview_query_trigger", args)
 
     def run_query_trigger(
@@ -327,7 +339,12 @@ class WorkflowsApi:
         primary_key: Optional[list[str]] = None,
         sink_data_product_id: Optional[str] = None,
     ) -> Any:
-        """On-demand invoke of query_trigger producer (upsert; does not wipe)."""
+        """On-demand run of the deployed query trigger.
+
+        Mode ``snapshot`` upserts rows and withdraws sink keys the SELECT stops
+        returning. ``incremental`` upserts the next window and withdraws nothing.
+        ``stream`` writes each row as its own event.
+        """
         if not workflow_id:
             raise ValueError("workflow_id is required")
         args: dict[str, Any] = {"workflow_id": workflow_id}
@@ -589,8 +606,16 @@ class AsyncWorkflowsApi:
         query: Optional[str] = None,
         primary_key: Optional[list[str]] = None,
         limit: Optional[int] = None,
+        mode: Optional[str] = None,
+        incremental: Optional[dict[str, str]] = None,
     ) -> Any:
-        """Dry-run SELECT sample for enrichment ``trigger.query_trigger``."""
+        """Dry-run SELECT sample for enrichment ``trigger.query_trigger``.
+
+        ``mode`` (``snapshot``, ``incremental`` or ``stream``) previews that mode
+        instead of the saved one. ``incremental`` needs
+        ``{"start_at": ..., "max_window": ..., "overlap": ...}``; only ``start_at``
+        is required.
+        """
         if not workflow_id:
             raise ValueError("workflow_id is required")
         args: dict[str, Any] = {"workflow_id": workflow_id}
@@ -600,6 +625,10 @@ class AsyncWorkflowsApi:
             args["primary_key"] = primary_key
         if limit is not None:
             args["limit"] = limit
+        if mode is not None:
+            args["mode"] = mode
+        if incremental is not None:
+            args["incremental"] = incremental
         return await self._call_build("preview_query_trigger", args)
 
     async def run_query_trigger(
@@ -610,7 +639,12 @@ class AsyncWorkflowsApi:
         primary_key: Optional[list[str]] = None,
         sink_data_product_id: Optional[str] = None,
     ) -> Any:
-        """On-demand invoke of query_trigger producer (upsert; does not wipe)."""
+        """On-demand run of the deployed query trigger.
+
+        Mode ``snapshot`` upserts rows and withdraws sink keys the SELECT stops
+        returning. ``incremental`` upserts the next window and withdraws nothing.
+        ``stream`` writes each row as its own event.
+        """
         if not workflow_id:
             raise ValueError("workflow_id is required")
         args: dict[str, Any] = {"workflow_id": workflow_id}

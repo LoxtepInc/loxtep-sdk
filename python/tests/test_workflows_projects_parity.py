@@ -43,3 +43,18 @@ def test_projects_reindex_posts_to_reindex_endpoint():
     mock_post.assert_called_once_with("/workflows/projects/proj_1/reindex", {})
     assert result["enqueued"] is True
     client.close()
+
+
+def test_preview_query_trigger_sends_mode_and_window_settings():
+    client = LoxtepClient(api_url="https://api.example.com")
+    incremental = {"start_at": "2026-01-01T00:00:00Z", "max_window": "30 days"}
+    with patch.object(client.build.workflows, "_call_build") as call_build:
+        client.build.workflows.preview_query_trigger(
+            "wf_1", mode="incremental", incremental=incremental
+        )
+
+    call_build.assert_called_once_with(
+        "preview_query_trigger",
+        {"workflow_id": "wf_1", "mode": "incremental", "incremental": incremental},
+    )
+    client.close()

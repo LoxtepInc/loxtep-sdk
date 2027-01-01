@@ -48,12 +48,34 @@ const WORKFLOWS_BASE = "/workflows/workflows";
 const PROJECTS_BASE = "/workflows/projects";
 const MCP_TOOLS_PATH = "/ai/mcp/tools/call";
 
+/**
+ * What a query trigger's SELECT returns, and so what a run does with it.
+ * `snapshot` (default): the full result; keys it stops returning are withdrawn from the sink.
+ * `incremental`: only rows changed between `{{from}}` and `{{to}}`; nothing is withdrawn.
+ * `stream`: every row is written as its own event.
+ */
+export type QueryTriggerMode = "snapshot" | "incremental" | "stream";
+
+/** Window settings for mode `incremental`. */
+export type QueryTriggerIncrementalSettings = {
+  /** ISO timestamp where the first run starts reading. */
+  start_at: string;
+  /** Most time one run covers, e.g. `30 days`. */
+  max_window?: string;
+  /** How far back each run reads again, e.g. `1 hour` (the default). */
+  overlap?: string;
+};
+
 export type PreviewQueryTriggerInput = {
   workflow_id: string;
   /** Project that owns the workflow. Defaults to the client's project; refused when neither is set. */
   project_id?: string;
   query?: string;
   primary_key?: string[];
+  /** Preview this mode instead of the saved one. The saved window settings are then ignored. */
+  mode?: QueryTriggerMode;
+  /** Required with mode `incremental`. */
+  incremental?: QueryTriggerIncrementalSettings;
   limit?: number;
 };
 
@@ -509,6 +531,8 @@ export function createWorkflowsApi(
       };
       if (input.query !== undefined) args.query = input.query;
       if (input.primary_key !== undefined) args.primary_key = input.primary_key;
+      if (input.mode !== undefined) args.mode = input.mode;
+      if (input.incremental !== undefined) args.incremental = input.incremental;
       if (input.limit !== undefined) args.limit = input.limit;
       return callBuildOp(http, "preview_query_trigger", args);
     },
