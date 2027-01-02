@@ -394,7 +394,7 @@ export function createDefaultPlatformRoutes(): RouteHandler {
     }
 
     // Project entities (triggers/targets connections)
-    if (method === 'GET' && /\/workflows\/projects\/[^/]+\/entities$/.test(pathname)) {
+    if (method === 'GET' && routeMatch(pathname, /\/workflows\/projects\/[^/]+\/entities$/)) {
       return jsonResponse(
         successEnvelope({
           connections: [

@@ -30,6 +30,13 @@ function entitiesBase(projectId: string): string {
   return `/workflows/projects/${encodeURIComponent(projectId)}/entities`;
 }
 
+function entitiesListPath(projectId: string, instanceId?: string): string {
+  const base = entitiesBase(projectId);
+  const trimmed = instanceId?.trim();
+  if (!trimmed) return base;
+  return `${base}?instance_id=${encodeURIComponent(trimmed)}`;
+}
+
 function connectionPath(projectId: string, connectionId: string, workflowId?: string): string {
   const qs = workflowId ? `?workflow_id=${encodeURIComponent(workflowId)}` : '';
   return `${entitiesBase(projectId)}/connections/${encodeURIComponent(connectionId)}${qs}`;
@@ -123,6 +130,8 @@ export type TriggersApi = {
 export interface TriggersApiDeps {
   /** Default project_id for list() when filters omit it (from client / workspace). */
   project_id?: string;
+  /** Configured instance sent as the instance_id query parameter on list(). */
+  instance_id?: string;
 }
 
 export function createTriggersApi(http: LoxtepHttpClient, deps: TriggersApiDeps = {}): TriggersApi {
@@ -146,7 +155,7 @@ export function createTriggersApi(http: LoxtepHttpClient, deps: TriggersApiDeps 
       const res = await http.get<{
         success: true;
         data: { connections?: Trigger[] };
-      }>(entitiesBase(projectId));
+      }>(entitiesListPath(projectId, deps.instance_id));
       let items = (res.data?.connections ?? []) as Trigger[];
       if (filters?.search) {
         const q = filters.search.toLowerCase();

@@ -1,4 +1,5 @@
 import { createTriggersApi } from './triggers.js';
+import { LoxtepClient } from './loxtep-client.js';
 import type { LoxtepHttpClient } from '../http/client.js';
 
 describe('createTriggersApi workflow_id resolution', () => {
@@ -263,5 +264,68 @@ describe('createTriggersApi list/create/update/delete/test', () => {
     const api = createTriggersApi(http);
     const result = await api.test('conn-1', { project_id: 'proj-1', workflow_id: 'wf-1' });
     expect(result.message).toContain('No HTTP probe URL');
+  });
+});
+
+describe('createTriggersApi list request instance_id', () => {
+  function captureClient(instanceId?: string): { urls: string[]; client: LoxtepClient } {
+    const urls: string[] = [];
+    const client = new LoxtepClient({
+      url_resolution: 'legacy',
+      api_url: 'https://api.example.com',
+      auth: { type: 'jwt', token: 'x' },
+      project_id: 'proj-1',
+      ...(instanceId ? { instance_id: instanceId } : {}),
+      credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+      fetch_fn: async (url: string | URL | Request) => {
+        const u =
+          typeof url === 'string'
+            ? url
+            : url instanceof URL
+              ? url.toString()
+              : (url as Request).url;
+        urls.push(u);
+        return new Response(
+          JSON.stringify({ success: true, data: { connections: [] } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+    });
+    return { urls, client };
+  }
+
+  it.each([50, 100] as const)(
+    'list page_size %s sends the configured instance_id query parameter',
+    async pageSize => {
+      const { urls, client } = captureClient('inst-attached');
+      await client.build.triggers.list({
+        project_id: 'proj-1',
+        page: 1,
+        page_size: pageSize,
+      });
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toContain('/workflows/projects/proj-1/entities');
+      expect(urls[0]).toContain('instance_id=inst-attached');
+    }
+  );
+
+  it('list with a workflow filter sends the configured instance_id query parameter', async () => {
+    const { urls, client } = captureClient('inst-attached');
+    await client.build.triggers.list({
+      project_id: 'proj-1',
+      workflow_id: 'wf-1',
+      page: 1,
+      page_size: 50,
+    });
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('/workflows/projects/proj-1/entities');
+    expect(urls[0]).toContain('instance_id=inst-attached');
+  });
+
+  it('list omits instance_id when the client has no configured instance', async () => {
+    const { urls, client } = captureClient();
+    await client.build.triggers.list({ project_id: 'proj-1', page_size: 50 });
+    expect(urls[0]).toContain('/workflows/projects/proj-1/entities');
+    expect(urls[0]).not.toContain('instance_id=');
   });
 });
