@@ -8,6 +8,7 @@
  *   GET  /semantic-layer/schemas
  *   GET  /semantic-layer/schemas/{schema_id}
  *   PUT  /semantic-layer/schemas/{schema_id}
+ *   PUT  /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}
  *   POST /semantic-layer/schemas/{schema_id}/applications
  */
 
@@ -125,4 +126,11 @@ export interface AlignDomainShapeInput {
   schema_id: string;
   /** Concept URI to align this shape to, or null to clear. */
   aligned_to_concept_uri: string | null;
+}
+
+export interface DiscardDomainShapeVersionInput {
+  schema_id: string;
+  schema_version_id: string;
+  /** The version's updated_at from the read that chose this draft. */
+  expected_updated_at: string;
 }

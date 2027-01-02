@@ -115,7 +115,7 @@ def test_nested_apis_and_snake_case_methods():
         "append_synonym",
     ):
         assert hasattr(client.meaning.thesaurus, m), m
-    for m in ("create", "list", "get", "apply", "align"):
+    for m in ("create", "list", "get", "apply", "align", "discard"):
         assert hasattr(client.define.shapes, m), m
     for m in ("list", "accept", "reject", "accept_batch", "reject_batch"):
         assert hasattr(client.meaning.proposals, m), m

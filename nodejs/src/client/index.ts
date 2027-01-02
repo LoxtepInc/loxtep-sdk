@@ -337,6 +337,7 @@ export type {
   ApplyDomainShapeInput,
   DomainShapeApplication,
   AlignDomainShapeInput,
+  DiscardDomainShapeVersionInput,
 } from "./shapes-types.js";
 export type { ShapesApi } from "./shapes.js";
 export type {

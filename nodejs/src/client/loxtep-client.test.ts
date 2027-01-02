@@ -179,6 +179,7 @@ describe('LoxtepClient', () => {
     expect(typeof shapes.get).toBe('function');
     expect(typeof shapes.apply).toBe('function');
     expect(typeof shapes.align).toBe('function');
+    expect(typeof shapes.discard).toBe('function');
 
     const dataProducts = build.data_products as Record<string, unknown>;
     expect(typeof dataProducts.get_usage_map).toBe('function');

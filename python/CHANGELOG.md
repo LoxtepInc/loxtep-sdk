@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `ShapesApi.discard` and `AsyncShapesApi.discard` drop one Shape draft from review. Both PUT `{ status: "discarded", expected_updated_at }` to `/semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`. `expected_updated_at` is the `updated_at` the caller read. Other drafts and the published version stay. Part of LoxtepInc/loxtep#6504.
+
 ### Fixed
 
 - `TriggersApi.list` and `AsyncTriggersApi.list` send the configured instance as the `instance_id` query parameter on `GET /workflows/projects/{project_id}/entities`. (LoxtepInc/loxtep#6513)
