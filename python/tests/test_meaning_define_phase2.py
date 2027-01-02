@@ -1,10 +1,10 @@
 """Phase 2 meaning/define parity: thesaurus CRUD, shapes, proposals, bundles."""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from loxtep import LoxtepClient
+from loxtep import AsyncLoxtepClient, LoxtepClient
 from loxtep.errors import LoxtepError
 
 ORG = "11111111-1111-4111-8111-111111111111"
@@ -58,7 +58,7 @@ def test_nested_phase2_methods_exist():
         "append_synonym",
     ):
         assert hasattr(client.meaning.thesaurus, m), m
-    for m in ("create", "list", "get", "apply", "align"):
+    for m in ("create", "list", "get", "apply", "align", "discard"):
         assert hasattr(client.define.shapes, m), m
     for m in ("list", "infer_definitions", "accept", "reject", "accept_batch", "reject_batch"):
         assert hasattr(client.meaning.proposals, m), m
@@ -211,7 +211,66 @@ def test_shapes_create_list_get_apply_align():
         )
         assert aligned["aligned_to_concept_uri"] == "concept:person"
         assert mock_put.call_args[0][1] == {"aligned_to_concept_uri": "concept:person"}
+
+    with patch.object(client._http, "put") as mock_put:
+        mock_put.return_value = {
+            "success": True,
+            "data": {**shape, "schema_version_id": "v1", "status": "discarded"},
+        }
+        discarded = client.define.shapes.discard(
+            {
+                "schema_id": "s1",
+                "schema_version_id": "v1",
+                "expected_updated_at": "2026-04-01T00:00:00.000Z",
+            }
+        )
+        assert discarded["status"] == "discarded"
+        assert mock_put.call_args[0][0] == "/semantic-layer/schemas/s1/versions/v1"
+        assert mock_put.call_args[0][1] == {
+            "status": "discarded",
+            "expected_updated_at": "2026-04-01T00:00:00.000Z",
+        }
     client.close()
+
+
+def test_shapes_discard_requires_the_timestamp_the_caller_read():
+    client = LoxtepClient(api_url="https://api.example.com")
+    with pytest.raises(ValueError, match="expected_updated_at is required"):
+        client.define.shapes.discard(
+            {"schema_id": "s1", "schema_version_id": "v1", "expected_updated_at": "  "}
+        )
+    client.close()
+
+
+@pytest.mark.asyncio
+async def test_async_shapes_discard_puts_one_draft():
+    client = AsyncLoxtepClient(api_url="https://api.example.com")
+    with patch.object(
+        client._http,
+        "put",
+        new=AsyncMock(
+            return_value={
+                "success": True,
+                "data": {"schema_id": "s1", "schema_version_id": "v1", "status": "discarded"},
+            }
+        ),
+    ) as mock_put:
+        discarded = await client.define.shapes.discard(
+            {
+                "schema_id": "s1",
+                "schema_version_id": "v1",
+                "expected_updated_at": "2026-04-01T00:00:00.000Z",
+            }
+        )
+    assert discarded["status"] == "discarded"
+    mock_put.assert_awaited_once_with(
+        "/semantic-layer/schemas/s1/versions/v1",
+        {
+            "status": "discarded",
+            "expected_updated_at": "2026-04-01T00:00:00.000Z",
+        },
+    )
+    await client.aclose()
 
 
 def test_proposals_list_accept_reject_batch():

@@ -195,7 +195,7 @@ Grouped by customer area; kind labels: **Resource** (full CRUD), **Reference**
 | **query.catalog** | Reference | `search` |
 | **query.discovery** | Reference | `search`, `get_evidence`, `get_lineage_impact`, `get_governance_flags`, `run` |
 | **meaning.thesaurus** | Resource | `list_terms`, `get_term`, `create_term`, `update_term`, `delete_term`, `sync_vocabulary`, `create_enterprise_override`, `resolve_canonical_key`, `resolve_canonical_key_matches`, `append_synonym` |
-| **define.shapes** | Resource | `create`, `list`, `get`, `apply`, `align` (domain canonical schemas) |
+| **define.shapes** | Resource | `create`, `list`, `get`, `apply`, `align`, `discard` (domain canonical schemas) |
 | **meaning.proposals** | Resource | `list`, `accept`, `reject`, `accept_batch`, `reject_batch` |
 | **meaning.bundles** | Resource | `import_` (Node: `.import`) |
 | **define.domains** | Reference | `list`, `get` |
@@ -366,6 +366,7 @@ Org / domain canonical schemas (distinct from `client.define.schemas` data-produ
 | `get(schema_id)` | Get shape + versions |
 | `apply(input)` | Apply shape to a data product |
 | `align(input)` | Set `aligned_to_concept_uri` via patch |
+| `discard(input)` | Drop one draft from review (`schema_id`, `schema_version_id`, `expected_updated_at` from that version's `updated_at`). Other drafts and the published version stay. |
 
 ### `client.meaning.proposals` / `client.meaning.bundles`
 

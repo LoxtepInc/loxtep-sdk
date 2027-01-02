@@ -4,6 +4,7 @@
  *
  * MCP: create_schema / list_schemas / get_schema / apply_schema / patch_schema
  * (align = patch with aligned_to_concept_uri).
+ * discard drops one draft via update_schema status discarded.
  */
 
 import type { LoxtepHttpClient } from '../http/client.js';
@@ -11,6 +12,7 @@ import type {
   AlignDomainShapeInput,
   ApplyDomainShapeInput,
   CreateDomainShapeInput,
+  DiscardDomainShapeVersionInput,
   DomainShapeApplication,
   DomainShapeDetail,
   DomainShapeSummary,
@@ -56,6 +58,8 @@ export function createShapesApi(http: LoxtepHttpClient, options?: ShapesApiOptio
   apply: (input: ApplyDomainShapeInput) => Promise<DomainShapeApplication>;
   /** patch_schema with aligned_to_concept_uri (MCP align path). */
   align: (input: AlignDomainShapeInput) => Promise<DomainShapeSummary>;
+  /** Drop one draft from review. Other drafts and the published version stay. */
+  discard: (input: DiscardDomainShapeVersionInput) => Promise<DomainShapeVersion>;
 } {
   return {
     async create(
@@ -152,6 +156,22 @@ export function createShapesApi(http: LoxtepHttpClient, options?: ShapesApiOptio
         { aligned_to_concept_uri: input.aligned_to_concept_uri }
       );
       return unwrapData<DomainShapeSummary>(res);
+    },
+
+    async discard(input: DiscardDomainShapeVersionInput): Promise<DomainShapeVersion> {
+      if (!input.schema_id) throw new Error('schema_id is required');
+      if (!input.schema_version_id) throw new Error('schema_version_id is required');
+      if (!input.expected_updated_at?.trim()) {
+        throw new Error('expected_updated_at is required');
+      }
+      const res = await http.put(
+        `${shapesBase()}/${encodeURIComponent(input.schema_id)}/versions/${encodeURIComponent(input.schema_version_id)}`,
+        {
+          status: 'discarded',
+          expected_updated_at: input.expected_updated_at,
+        }
+      );
+      return unwrapData<DomainShapeVersion>(res);
     },
   };
 }

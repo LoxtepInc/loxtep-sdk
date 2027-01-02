@@ -295,8 +295,11 @@ await client.define.shapes.apply({
 });
 ```
 | `patch_schema` (align) | `.align({ schema_id, aligned_to_concept_uri })` |
+| Discard one draft (`update_schema` with `status: "discarded"` and `expected_updated_at`) | `.discard({ schema_id, schema_version_id, expected_updated_at })` |
 
-MCP-only (no SDK yet): `update_schema`, `delete_schema`, `list_schema_versions`,
+`discard` sends that version's `updated_at` as `expected_updated_at`. A stale timestamp, a version that is not a draft, or a version a product or contract still names is refused. Other drafts and the published version stay.
+
+Field and definition edits through `update_schema` stay MCP-only, along with `delete_schema`, `list_schema_versions`,
 `unapply_schema`, `list_schema_applications`, `add_schema_version`,
 `get_schema_impact`, `install_schema_pack`. Data-product PII tagging stays on
 `client.define.schemas.tag_pii_fields`.

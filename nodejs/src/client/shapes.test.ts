@@ -163,4 +163,34 @@ describe('createShapesApi', () => {
     expect(capturedBody).toEqual({ aligned_to_concept_uri: 'https://example.org/Person' });
     expect(result.aligned_to_concept_uri).toBe('https://example.org/Person');
   });
+
+  it('discard PUTs one draft version with the timestamp the caller read', async () => {
+    const put = jest.fn(async () => ({
+      success: true as const,
+      data: {
+        schema_id: 's1',
+        schema_version_id: 'v1',
+        version: '1.1.0',
+        format: 'json-schema',
+        status: 'discarded',
+      },
+    }));
+    const api = createShapesApi({ put } as unknown as LoxtepHttpClient);
+
+    await expect(
+      api.discard({ schema_id: 's1', schema_version_id: 'v1', expected_updated_at: '  ' })
+    ).rejects.toThrow('expected_updated_at is required');
+    expect(put).not.toHaveBeenCalled();
+
+    const result = await api.discard({
+      schema_id: 's1',
+      schema_version_id: 'v1',
+      expected_updated_at: '2026-04-01T00:00:00.000Z',
+    });
+    expect(put).toHaveBeenCalledWith('/semantic-layer/schemas/s1/versions/v1', {
+      status: 'discarded',
+      expected_updated_at: '2026-04-01T00:00:00.000Z',
+    });
+    expect(result.status).toBe('discarded');
+  });
 });

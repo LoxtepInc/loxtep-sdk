@@ -4,11 +4,13 @@ Distinct from ``client.define.schemas`` (data-product schema versions).
 
 MCP: create_schema / list_schemas / get_schema / apply_schema / patch_schema
 (align = patch with aligned_to_concept_uri).
+discard drops one draft via update_schema status discarded.
 
   POST /semantic-layer/schemas
   GET  /semantic-layer/schemas
   GET  /semantic-layer/schemas/{schema_id}
   PUT  /semantic-layer/schemas/{schema_id}
+  PUT  /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}
   POST /semantic-layer/schemas/{schema_id}/applications
 """
 
@@ -132,6 +134,10 @@ class ShapesApi:
         body = {"aligned_to_concept_uri": input.get("aligned_to_concept_uri")}
         return _unwrap(self._http.put(f"{SHAPES_BASE}/{quote(str(schema_id))}", body))
 
+    def discard(self, input: Mapping[str, Any]) -> dict[str, Any]:
+        """Drop one draft from review. Other drafts and the published version stay."""
+        return _unwrap(self._http.put(*_discard_call(input)))
+
 
 class AsyncShapesApi:
     """Async domain shapes surface."""
@@ -204,3 +210,24 @@ class AsyncShapesApi:
             raise ValueError("schema_id is required")
         body = {"aligned_to_concept_uri": input.get("aligned_to_concept_uri")}
         return _unwrap(await self._http.put(f"{SHAPES_BASE}/{quote(str(schema_id))}", body))
+
+    async def discard(self, input: Mapping[str, Any]) -> dict[str, Any]:
+        """Drop one draft from review. Other drafts and the published version stay."""
+        path, body = _discard_call(input)
+        return _unwrap(await self._http.put(path, body))
+
+
+def _discard_call(input: Mapping[str, Any]) -> tuple[str, dict[str, str]]:
+    schema_id = input.get("schema_id")
+    schema_version_id = input.get("schema_version_id")
+    expected_updated_at = input.get("expected_updated_at")
+    if not schema_id:
+        raise ValueError("schema_id is required")
+    if not schema_version_id:
+        raise ValueError("schema_version_id is required")
+    if not isinstance(expected_updated_at, str) or not expected_updated_at.strip():
+        raise ValueError("expected_updated_at is required")
+    return (
+        f"{SHAPES_BASE}/{quote(str(schema_id))}/versions/{quote(str(schema_version_id))}",
+        {"status": "discarded", "expected_updated_at": expected_updated_at},
+    )
