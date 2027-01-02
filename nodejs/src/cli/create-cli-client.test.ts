@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -55,6 +55,68 @@ describe('createCliAuthContext refresh persistence', () => {
       await rm(tempDir, { recursive: true, force: true });
     }
   });
+
+  it.each(['empty HOME', 'expired ancestor login'])(
+    'signs a CLI read with one in-memory deploy-token exchange and %s',
+    async scenario => {
+      const home = join(tempDir, 'home');
+      const cwd = join(tempDir, 'workspace', 'package');
+      await mkdir(home);
+      await mkdir(cwd, { recursive: true });
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        HOME: home,
+        LOXTEP_CONFIG_DIR: join(home, '.loxtep'),
+        LOXTEP_DEPLOY_TOKEN: 'lxdt_test',
+        LOXTEP_PROJECT_ID: '33333333-3333-4333-8333-333333333333',
+      });
+      try {
+        const parentDir = join(tempDir, 'workspace', '.loxtep');
+        const login = join(parentDir, 'credentials.json');
+        const expired = JSON.stringify({
+          access_token: 'old-login',
+          aws_credentials: {
+            access_key_id: 'OLD', secret_access_key: 'old', session_token: 'old',
+            expiration: '2000-01-01T00:00:00Z',
+          },
+        });
+        if (scenario === 'expired ancestor login') {
+          await mkdir(parentDir);
+          await writeFile(login, expired);
+        }
+        const aws_credentials = {
+          access_key_id: 'FRESH', secret_access_key: 'secret', session_token: 'session',
+          expiration: '2099-01-01T00:00:00Z',
+        };
+        const on_after_refresh = jest.fn();
+        const fetch_fn = jest.fn().mockImplementation(async (url: string) =>
+          Response.json({ success: true, data: url.endsWith('/auth/deploy-token')
+            ? { access_token: 'test.jwt', expires_in: 900, aws_credentials }
+            : { contract_id: 'contract' } })
+        );
+        const result = await createCliClient({
+          cwd,
+          configFilePath: configPath,
+          // A shared temporary directory may itself contain a login.
+          credentialsPath: scenario === 'empty HOME' ? join(home, '.loxtep', 'credentials.json') : undefined,
+          fetch_fn,
+          on_after_refresh,
+        });
+        await result!.client.define.data_contracts.get('contract');
+        expect(on_after_refresh).toHaveBeenCalledWith(expect.objectContaining({ aws_credentials }));
+        expect(fetch_fn).toHaveBeenCalledTimes(2);
+        const headers = new Headers(fetch_fn.mock.calls[1][1].headers);
+        expect(headers.get('authorization')).toContain('Credential=FRESH/');
+        expect(headers.get('x-amz-security-token')).toBe('session');
+        expect(existsSync(join(home, '.loxtep', 'credentials.json'))).toBe(false);
+        if (scenario === 'expired ancestor login') {
+          expect(await readFile(login, 'utf8')).toBe(expired);
+        }
+      } finally {
+        env.restore();
+      }
+    }
+  );
 
   it('refresh_auth persists rotated refresh token to credentials.json', async () => {
     await writeFile(

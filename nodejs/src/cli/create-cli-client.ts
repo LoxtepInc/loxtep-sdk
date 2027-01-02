@@ -93,10 +93,37 @@ function applyAwsCredentials(target: CliSigV4Credentials, aws: AwsCredentialsSna
   });
 }
 
-/** Load STS credentials from credentials.json (with expiry refresh), or dummy dev fallback. */
+/** Keep the deploy JWT and its signing keys together, independent of login files. */
+async function createSignedCliAuth(options: CreateCliClientOptions) {
+  const deploy = Boolean(process.env.LOXTEP_DEPLOY_TOKEN?.trim());
+  const sigv4 = deploy ? { ...DUMMY_SIGV4 } : await resolveLoginSigV4Credentials(options);
+  const authCtx = await createCliAuthContext({
+    ...options,
+    on_after_refresh: r => {
+      options.on_after_refresh?.(r);
+      if (r.aws_credentials) {
+        applyAwsCredentials(sigv4, r.aws_credentials);
+      }
+    },
+  });
+  if (deploy) {
+    // Prime the signer using the same cached exchange as subsequent requests.
+    await authCtx?.get_token();
+  }
+  return { sigv4, authCtx };
+}
+
 export async function resolveCliSigV4Credentials(
   options: CreateCliClientOptions = {}
 ): Promise<CliSigV4Credentials> {
+  if (process.env.LOXTEP_DEPLOY_TOKEN?.trim()) {
+    return (await createSignedCliAuth(options)).sigv4;
+  }
+  return resolveLoginSigV4Credentials(options);
+}
+
+/** Load STS credentials from credentials.json (with expiry refresh), or dummy dev fallback. */
+async function resolveLoginSigV4Credentials(options: CreateCliClientOptions): Promise<CliSigV4Credentials> {
   const credsPath = options.credentialsPath ?? resolveCredentialsPath(options.cwd).path;
   let fileCreds = await readCredentials(credsPath);
   const cliSigv4: CliSigV4Credentials = fileCreds?.aws_credentials
@@ -154,16 +181,7 @@ export async function createCliHttpClient(
   options: CreateCliClientOptions = {}
 ): Promise<{ http: LoxtepHttpClient; auth: CliAuthContext } | null> {
   const config = await loadConfig(options.configFilePath);
-  const sigv4 = await resolveCliSigV4Credentials(options);
-  const authCtx = await createCliAuthContext({
-    ...options,
-    on_after_refresh: r => {
-      options.on_after_refresh?.(r);
-      if (r.aws_credentials) {
-        applyAwsCredentials(sigv4, r.aws_credentials);
-      }
-    },
-  });
+  const { sigv4, authCtx } = await createSignedCliAuth(options);
   if (!authCtx) return null;
 
   const http = new LoxtepHttpClient({
@@ -383,16 +401,7 @@ export async function createCliClient(options: CreateCliClientOptions = {}): Pro
     configFilePath: options.configFilePath,
     cwd: options.cwd,
   });
-  const cliSigv4 = await resolveCliSigV4Credentials(options);
-  const authCtx = await createCliAuthContext({
-    ...options,
-    on_after_refresh: r => {
-      options.on_after_refresh?.(r);
-      if (r.aws_credentials) {
-        applyAwsCredentials(cliSigv4, r.aws_credentials);
-      }
-    },
-  });
+  const { sigv4: cliSigv4, authCtx } = await createSignedCliAuth(options);
   if (!authCtx) {
     return null;
   }
