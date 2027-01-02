@@ -386,7 +386,8 @@ export function createWorkflowsApi(
       workflow_id: string,
       project_id: string,
     ): Promise<GetWorkflowGraphResponse["data"]> {
-      const qs = buildQueryString({ project_id });
+      const instance_id = http.getDefaultHeader('x-loxtep-instance-id');
+      const qs = buildQueryString({ project_id, instance_id });
       const res = await http.get<GetWorkflowGraphResponse>(
         `${WORKFLOWS_BASE}/${encodeURIComponent(workflow_id)}/graph${qs}`,
       );

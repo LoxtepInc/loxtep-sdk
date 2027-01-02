@@ -105,10 +105,12 @@ class WorkflowsApi:
         http: LoxtepHttpClient,
         stream_config: Optional[Any] = None,
         project_id: Optional[str] = None,
+        instance_id: Optional[str] = None,
     ) -> None:
         self._http = http
         self._stream_config = stream_config
         self._project_id = project_id
+        self._instance_id = instance_id
 
     def _call_build(self, operation: str, args: Optional[dict[str, Any]] = None) -> Any:
         body = {"name": "loxtep_build", "arguments": {"operation": operation, **(args or {})}}
@@ -192,7 +194,7 @@ class WorkflowsApi:
         return _data(res)
 
     def get_graph(self, workflow_id: str, project_id: str) -> dict[str, Any]:
-        qs = _query_string({"project_id": project_id})
+        qs = _query_string({"project_id": project_id, "instance_id": self._instance_id})
         path = f"{WORKFLOWS_BASE}/{quote(workflow_id)}/graph{qs}"
         res = self._http.get(path)
         return _data(res)
@@ -405,10 +407,12 @@ class AsyncWorkflowsApi:
         http: AsyncLoxtepHttpClient,
         stream_config: Optional[Any] = None,
         project_id: Optional[str] = None,
+        instance_id: Optional[str] = None,
     ) -> None:
         self._http = http
         self._stream_config = stream_config
         self._project_id = project_id
+        self._instance_id = instance_id
 
     async def _call_build(self, operation: str, args: Optional[dict[str, Any]] = None) -> Any:
         body = {"name": "loxtep_build", "arguments": {"operation": operation, **(args or {})}}
@@ -492,7 +496,7 @@ class AsyncWorkflowsApi:
         return _data(res)
 
     async def get_graph(self, workflow_id: str, project_id: str) -> dict[str, Any]:
-        qs = _query_string({"project_id": project_id})
+        qs = _query_string({"project_id": project_id, "instance_id": self._instance_id})
         path = f"{WORKFLOWS_BASE}/{quote(workflow_id)}/graph{qs}"
         res = await self._http.get(path)
         return _data(res)
