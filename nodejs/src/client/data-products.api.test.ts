@@ -6,6 +6,7 @@
 import { createDataProductsApi } from './data-products.js';
 import type { LoxtepHttpClient } from '../http/client.js';
 import type { DataProduct } from './data-products-types.js';
+import { buildPlatformRequestUrl } from '../config/platform-request-url.js';
 
 const DP: DataProduct = {
   data_product_id: 'dp-1',
@@ -579,7 +580,8 @@ describe('createDataProductsApi HTTP methods', () => {
 });
 
 describe('data_products.consumption_suggestions', () => {
-  const base = '/dataproducts/dataproducts/dp-1/delivery/suggestions';
+  const base = '/dataproducts/dp-1/delivery/suggestions';
+  const publicPath = '/dataproducts/dataproducts/dp-1/delivery/suggestions';
 
   it('requests, reads, and decides on the delivery suggestions routes', async () => {
     const posts: Array<[string, unknown]> = [];
@@ -601,6 +603,19 @@ describe('data_products.consumption_suggestions', () => {
       [base, {}],
       [`${base}/decide`, { run_id: 'run-1', suggestion_key: 'sql', action: 'accept' }],
     ]);
+  });
+
+  it('reaches the public delivery suggestions route exactly once', async () => {
+    const http = mockHttp({
+      get: () => ({ data: { run_id: 'run-1', published_access_methods: ['event_stream'] } }),
+    });
+    const api = createDataProductsApi(http).consumption_suggestions;
+    await api.get('dp-1');
+    const clientPath = (http.get as jest.Mock).mock.calls[0][0] as string;
+    const url = buildPlatformRequestUrl('https://apidev.loxtep.io', clientPath);
+    expect(url).toBe(`https://apidev.loxtep.io${publicPath}`);
+    expect(url.split(publicPath).length - 1).toBe(1);
+    expect(url).not.toContain('/dataproducts/dataproducts/dataproducts/');
   });
 
   it('requires a data product id', async () => {

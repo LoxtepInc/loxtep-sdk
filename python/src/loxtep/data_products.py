@@ -118,10 +118,11 @@ _SUGGESTABLE_ACCESS_METHODS = ("sql", "api_endpoint", "webhook", "export", "bi_c
 
 
 def _consumption_base(data_product_id: str) -> str:
+    """In-service path. Platform resolution publishes ``/dataproducts/dataproducts/{id}/delivery/suggestions``."""
     if not data_product_id:
         raise ValueError("id is required")
     encoded = quote(str(data_product_id), safe="")
-    return f"/dataproducts/dataproducts/{encoded}/delivery/suggestions"
+    return f"/dataproducts/{encoded}/delivery/suggestions"
 
 
 def _consumption_decision(decision: Mapping[str, Any]) -> dict[str, Any]:
