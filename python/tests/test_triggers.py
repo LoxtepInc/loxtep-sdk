@@ -66,6 +66,79 @@ def test_triggers_list_parses_connections_from_entities():
     client.close()
 
 
+_EMPTY_ENTITIES = {"success": True, "data": {"connections": []}}
+
+
+@pytest.mark.parametrize("page_size", [50, 100])
+def test_triggers_list_sends_configured_instance_id_for_page_size(page_size):
+    client = LoxtepClient(
+        api_url="https://api.example.com",
+        project_id="proj_1",
+        instance_id="inst_attached",
+    )
+    with patch.object(client._http, "get") as mock_get:
+        mock_get.return_value = _EMPTY_ENTITIES
+        client.build.triggers.list(project_id="proj_1", page=1, page_size=page_size)
+
+    mock_get.assert_called_once_with(
+        "/workflows/projects/proj_1/entities?instance_id=inst_attached"
+    )
+    client.close()
+
+
+def test_triggers_list_sends_configured_instance_id_with_workflow_filter():
+    client = LoxtepClient(
+        api_url="https://api.example.com",
+        project_id="proj_1",
+        instance_id="inst_attached",
+    )
+    with patch.object(client._http, "get") as mock_get:
+        mock_get.return_value = _EMPTY_ENTITIES
+        client.build.triggers.list(
+            project_id="proj_1", workflow_id="wf_1", page=1, page_size=50
+        )
+
+    mock_get.assert_called_once_with(
+        "/workflows/projects/proj_1/entities?instance_id=inst_attached"
+    )
+    client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("page_size", [50, 100])
+async def test_async_triggers_list_sends_configured_instance_id_for_page_size(page_size):
+    client = AsyncLoxtepClient(
+        api_url="https://api.example.com",
+        project_id="proj_1",
+        instance_id="inst_attached",
+    )
+    with patch.object(client._http, "get") as mock_get:
+        mock_get.return_value = _EMPTY_ENTITIES
+        await client.build.triggers.list(project_id="proj_1", page=1, page_size=page_size)
+
+    mock_get.assert_called_once_with(
+        "/workflows/projects/proj_1/entities?instance_id=inst_attached"
+    )
+
+
+@pytest.mark.asyncio
+async def test_async_triggers_list_sends_configured_instance_id_with_workflow_filter():
+    client = AsyncLoxtepClient(
+        api_url="https://api.example.com",
+        project_id="proj_1",
+        instance_id="inst_attached",
+    )
+    with patch.object(client._http, "get") as mock_get:
+        mock_get.return_value = _EMPTY_ENTITIES
+        await client.build.triggers.list(
+            project_id="proj_1", workflow_id="wf_1", page=1, page_size=50
+        )
+
+    mock_get.assert_called_once_with(
+        "/workflows/projects/proj_1/entities?instance_id=inst_attached"
+    )
+
+
 def test_triggers_get_returns_model():
     client = LoxtepClient(api_url="https://api.example.com")
     with patch.object(client._http, "get") as mock_get:

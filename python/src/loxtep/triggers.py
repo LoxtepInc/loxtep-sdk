@@ -9,6 +9,7 @@ Prefer authoring new triggers via `save_workflow_bundle` / `loxtep ingest create
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional, Union
+from urllib.parse import quote
 
 from .http_client import AsyncLoxtepHttpClient, LoxtepHttpClient
 from .models import Trigger
@@ -25,6 +26,14 @@ def _require_project_id(project_id: Optional[str], action: str) -> str:
 
 def _entities_base(project_id: str) -> str:
     return f"/workflows/projects/{project_id}/entities"
+
+
+def _entities_list_path(project_id: str, instance_id: Optional[str] = None) -> str:
+    base = _entities_base(project_id)
+    trimmed = (instance_id or "").strip()
+    if not trimmed:
+        return base
+    return f"{base}?instance_id={quote(trimmed, safe='')}"
 
 
 def _connection_path(project_id: str, connection_id: str, workflow_id: Optional[str] = None) -> str:
@@ -121,9 +130,15 @@ def _build_create_body(
 class TriggersApi:
     """Sync triggers surface (get, list, create, update, delete, test, reset_backfill)."""
 
-    def __init__(self, http: LoxtepHttpClient, project_id: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        http: LoxtepHttpClient,
+        project_id: Optional[str] = None,
+        instance_id: Optional[str] = None,
+    ) -> None:
         self._http = http
         self._project_id = project_id
+        self._instance_id = instance_id
 
     def get(self, id: str, *, project_id: Optional[str] = None, workflow_id: Optional[str] = None) -> Trigger:
         pid = _require_project_id(project_id or self._project_id, "get")
@@ -145,7 +160,7 @@ class TriggersApi:
         draft: Optional[bool] = None,
     ) -> dict[str, Any]:
         pid = _require_project_id(project_id or self._project_id, "list")
-        res = self._http.get(_entities_base(pid))
+        res = self._http.get(_entities_list_path(pid, self._instance_id))
         data = res.get("data", res) if isinstance(res, dict) else res
         raw_items = data.get("connections", []) if isinstance(data, dict) else []
         items = [Trigger.model_validate(item) for item in raw_items]
@@ -265,9 +280,15 @@ class TriggersApi:
 class AsyncTriggersApi:
     """Async triggers surface (get, list, create, update, delete, test, reset_backfill)."""
 
-    def __init__(self, http: AsyncLoxtepHttpClient, project_id: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        http: AsyncLoxtepHttpClient,
+        project_id: Optional[str] = None,
+        instance_id: Optional[str] = None,
+    ) -> None:
         self._http = http
         self._project_id = project_id
+        self._instance_id = instance_id
 
     async def get(
         self, id: str, *, project_id: Optional[str] = None, workflow_id: Optional[str] = None
@@ -291,7 +312,7 @@ class AsyncTriggersApi:
         draft: Optional[bool] = None,
     ) -> dict[str, Any]:
         pid = _require_project_id(project_id or self._project_id, "list")
-        res = await self._http.get(_entities_base(pid))
+        res = await self._http.get(_entities_list_path(pid, self._instance_id))
         data = res.get("data", res) if isinstance(res, dict) else res
         raw_items = data.get("connections", []) if isinstance(data, dict) else []
         items = [Trigger.model_validate(item) for item in raw_items]

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `client.build.triggers.list` sends the configured instance as the `instance_id` query parameter on `GET /workflows/projects/{project_id}/entities`. The platform reads that query value when opening project workspace storage; `x-loxtep-instance-id` is not used on this route. (LoxtepInc/loxtep#6513)
+
 ## [0.15.21] - 2027-01-01
 
 ### Added

@@ -273,6 +273,7 @@ export class LoxtepClient {
     });
     const triggersApi = createTriggersApi(this._http, {
       project_id: options.project_id,
+      instance_id: options.instance_id,
     });
     this._workflowsApi = createWorkflowsApi(this._http, {
       rsdk: this._rsdk,

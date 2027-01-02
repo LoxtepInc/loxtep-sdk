@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `TriggersApi.list` and `AsyncTriggersApi.list` send the configured instance as the `instance_id` query parameter on `GET /workflows/projects/{project_id}/entities`. (LoxtepInc/loxtep#6513)
+
 ## [0.12.11] — 2027-01-01
 
 ### Added
