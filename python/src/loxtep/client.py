@@ -204,7 +204,9 @@ class LoxtepClient:
         self._stream_config = resolve_stream_config(streams_with_region(streams, region) or streams)
         queues = QueuesApi(self._http)
         triggers = TriggersApi(self._http, project_id=project_id)
-        workflows = WorkflowsApi(self._http, stream_config=self._stream_config, project_id=project_id)
+        workflows = WorkflowsApi(
+            self._http, stream_config=self._stream_config, project_id=project_id, instance_id=instance_id
+        )
         projects = ProjectsApi(self._http)
         templates = TemplatesApi(self._http)
         observe = ObserveApi(self._http)
@@ -395,7 +397,9 @@ class AsyncLoxtepClient:
         http_box["http"] = self._http
         queues = AsyncQueuesApi(self._http)
         triggers = AsyncTriggersApi(self._http, project_id=project_id)
-        workflows = AsyncWorkflowsApi(self._http, stream_config=self._stream_config, project_id=project_id)
+        workflows = AsyncWorkflowsApi(
+            self._http, stream_config=self._stream_config, project_id=project_id, instance_id=instance_id
+        )
         projects = AsyncProjectsApi(self._http)
         templates = AsyncTemplatesApi(self._http)
         observe = AsyncObserveApi(self._http)
