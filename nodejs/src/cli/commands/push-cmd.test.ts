@@ -296,6 +296,62 @@ describe('runPush write paths', () => {
     }
   });
 
+  it('sends quality-rules/<id>.json on the save_workflow_bundle files map', async () => {
+    const harness = await createLocalProjectHarness();
+    const qualityRuleId = '15151515-1515-4151-8151-151515151515';
+    const now = '2026-08-04T12:00:00.000Z';
+    const qualityRule = {
+      quality_rule_id: qualityRuleId,
+      organization_id: MOCK_IDS.organization_id,
+      project_id: MOCK_IDS.project_id,
+      workflow_id: MOCK_IDS.workflow_id,
+      data_product_id: DATA_PRODUCT_ID,
+      name: 'Evaluate app events',
+      rule_type: 'completeness',
+      rules: {},
+      severity: 'warning',
+      upstream_entity_id: DATA_PRODUCT_ID,
+      upstream_entity_type: 'data-products',
+      created_at: now,
+      updated_at: now,
+    };
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchFn = createPlatformMockFetch({
+      extra: (pathname, init) => {
+        const method = (init?.method ?? 'GET').toUpperCase();
+        if (method === 'POST' && pathname.includes('/workflow-bundle') && init?.body) {
+          bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        }
+        return new Response(JSON.stringify({ success: false }), { status: 404 });
+      },
+    });
+    try {
+      writeValidEntityPackage(harness.projectDir);
+      const ruleDir = join(
+        harness.projectDir,
+        'workflows',
+        MOCK_IDS.workflow_id,
+        'quality-rules'
+      );
+      mkdirSync(ruleDir, { recursive: true });
+      writeFileSync(
+        join(ruleDir, `${qualityRuleId}.json`),
+        JSON.stringify(qualityRule, null, 2),
+        'utf-8'
+      );
+
+      const out = captureCliOutput();
+      await runPush({ dry_run: false }, { ...harness.cliOptions, fetch_fn: fetchFn });
+      expect(process.exitCode ?? 0).toBe(0);
+      expect(bodies).toHaveLength(1);
+      const files = bodies[0]?.files as Record<string, unknown> | undefined;
+      expect(files?.[`quality-rules/${qualityRuleId}.json`]).toEqual(qualityRule);
+      out.restore();
+    } finally {
+      await harness.destroy();
+    }
+  });
+
   it('attaches project schema and contract files on the bundle save', async () => {
     const harness = await createLocalProjectHarness();
     const shapeId = '12121212-1212-4121-8121-121212121212';
