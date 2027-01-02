@@ -10,7 +10,8 @@ from loxtep.gateway_url import build_platform_request_url
 
 DP = "dp-1"
 QBASE = f"/dataproducts/{DP}/quality/suggestions"
-CBASE = f"/dataproducts/dataproducts/{DP}/delivery/suggestions"
+CBASE = f"/dataproducts/{DP}/delivery/suggestions"
+CPUBLIC = f"/dataproducts/dataproducts/{DP}/delivery/suggestions"
 
 
 def _client() -> LoxtepClient:
@@ -119,6 +120,20 @@ def test_consumption_suggestions_request_get_decide():
         )
         with pytest.raises(ValueError, match="suggestion_key must be one of"):
             api.decide(DP, {"run_id": "r", "suggestion_key": "event_stream", "action": "accept"})
+    client.close()
+
+
+def test_consumption_suggestions_get_reaches_public_route_once():
+    client = _client()
+    host = "https://apidev.loxtep.io"
+    public = f"{host}{CPUBLIC}"
+    with patch.object(client._http, "get") as get:
+        get.return_value = {"data": {"published_access_methods": ["event_stream"]}}
+        client.build.data_products.consumption_suggestions.get(DP)
+        url = build_platform_request_url(host, get.call_args[0][0])
+        assert url == public
+        assert url.count(CPUBLIC) == 1
+        assert "/dataproducts/dataproducts/dataproducts/" not in url
     client.close()
 
 

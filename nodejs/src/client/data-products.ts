@@ -135,8 +135,9 @@ function unwrapData<T>(res: unknown): T {
   return ((res as { data?: T }).data ?? res) as T;
 }
 
+/** In-service path. Platform resolution publishes `/dataproducts/dataproducts/{id}/delivery/suggestions`. */
 function consumptionSuggestionsPath(id: string): string {
-  return `/dataproducts/dataproducts/${encodeURIComponent(id)}/delivery/suggestions`;
+  return `/dataproducts/${encodeURIComponent(id)}/delivery/suggestions`;
 }
 
 /** Access methods a consumption suggestion can add (`event_stream` is always on). */
