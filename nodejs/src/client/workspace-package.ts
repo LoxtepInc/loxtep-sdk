@@ -42,6 +42,7 @@ export function collectFlatBundle(
     'data-products',
     'transformations',
     'validations',
+    'quality-rules',
     'schemas',
     'contracts',
   ] as const) {
