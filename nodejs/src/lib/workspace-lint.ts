@@ -29,6 +29,8 @@ export interface LintOptions {
    * A contract may bind one of these without a local schema file.
    */
   publishedSchemaVersionIds?: string[];
+  /** Collect unresolved references for an optional authenticated publication preview. */
+  onUnresolvedSchema?: (path: string, contract: Record<string, unknown>, versionId: string) => void;
 }
 
 interface DiscoveredEntity {
@@ -746,7 +748,7 @@ export function lintLocalPackage(options: LintOptions): LintResult {
   }
 
   checkUpstreamReferences(entities, byType, issues);
-  checkContractSchemaBindings(entities, issues, options.publishedSchemaVersionIds);
+  checkContractSchemaBindings(entities, issues, options);
 
   // Name uniqueness is project-scoped in Postgres — always scan the full local tree,
   // even when --workflow narrows schema validation to one package.
@@ -787,7 +789,7 @@ function collectPackageSchemaIds(entities: DiscoveredEntity[]): Set<string> {
 function checkContractSchemaBindings(
   entities: DiscoveredEntity[],
   issues: LintIssue[],
-  publishedSchemaVersionIds?: string[]
+  { publishedSchemaVersionIds, onUnresolvedSchema }: LintOptions
 ): void {
   const localIds = collectPackageSchemaIds(entities);
   const published = new Set(publishedSchemaVersionIds ?? []);
@@ -798,6 +800,7 @@ function checkContractSchemaBindings(
     const versionId = (ref as { schema_version_id?: unknown }).schema_version_id;
     if (typeof versionId !== 'string' || versionId.length === 0) continue;
     if (localIds.has(versionId) || published.has(versionId)) continue;
+    onUnresolvedSchema?.(entity.path, entity.data, versionId);
     issues.push({
       path: entity.path,
       severity: 'error',
