@@ -32,7 +32,7 @@ export const SDK_EXAMPLE_PATHS: ReadonlyArray<{ label: string; path: string }> =
   { label: 'connectors: org-level', path: '/connectors/connectors' },
   { label: 'observe: bot status', path: '/observe/bots' },
   { label: 'observe: stream bus resource names (proxy)', path: '/observe/stream-config' },
-  { label: 'queues: reader checkpoint (HTTP)', path: '/observe/queues/checkpoint' },
+  { label: 'queues: reader checkpoint (HTTP)', path: `/observe/source-checkpoint/${PH_ID}` },
   { label: 'trace: replay / HTTP fallback', path: `/observe/trace/${PH_Q}/events` },
   { label: 'discovery: MCP tool call', path: '/ai/mcp/tools/call' },
   { label: 'thesaurus: terms', path: `/graph/organizations/${PH_ID}/thesaurus` },

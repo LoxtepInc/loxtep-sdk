@@ -18,6 +18,7 @@ import {
   readQueueBatch,
   type ReadQueueBatchResult,
 } from "../rstreams/event-bridge.js";
+import { LoxtepError } from "../errors/base.js";
 import { StreamingError } from "../errors/streaming.js";
 import type { EventWriterTransportMode } from "./flow-types.js";
 
@@ -25,6 +26,19 @@ export interface QueuesApiDeps {
   rsdk?: RStreamsSdk;
   /** Lazy stream runtime resolver (attempts observe.stream_config() when rsdk is not set). */
   get_rsdk?: () => Promise<RStreamsSdk | undefined>;
+}
+
+/** `data` of GET /observe/source-checkpoint/{bot_id}. `position` is set for queue readers only. */
+interface NodeCheckpointResponse {
+  kind?: string;
+  position?: Record<string, string | null>;
+  paused?: boolean;
+  idle?: boolean;
+  archived?: boolean;
+}
+
+function normalizeQueueName(name: string): string {
+  return name.replace(/^queue:/, "").toLowerCase();
 }
 
 /** Default batch size for QueueReader read operations. */
@@ -165,49 +179,26 @@ export function createQueuesApi(
       queue_name: string,
       bot_id: string,
     ): Promise<ReaderCheckpoint> {
-      // No dedicated /observe/queues/checkpoint route — derive from queue metadata.
-      const meta = await this.get_queue_metadata(queue_name);
-      if (
-        meta.visibility === "not_visible" ||
-        meta.visibility === "empty_on_selected_instance"
-      ) {
-        const err = new Error(
-          meta.visibility === "empty_on_selected_instance"
-            ? `Queue list is empty on the selected instance${meta.instance_id ? ` ${meta.instance_id}` : ""}`
-            : `Queue ${queue_name} is not visible on the selected instance${meta.instance_id ? ` ${meta.instance_id}` : ""}`,
-        );
-        (err as { code?: string }).code = String(meta.visibility);
-        throw err;
-      }
-      const fromCheckpoints = (meta.checkpoints ?? []).find(
-        (c) =>
-          (c.bot_id ?? "") === bot_id ||
-          (c as { reader_id?: string }).reader_id === bot_id,
+      const res = await http.get<{ data?: NodeCheckpointResponse }>(
+        `/observe/source-checkpoint/${encodeURIComponent(bot_id.replace(/^bot:/, ""))}`,
       );
-      if (fromCheckpoints) {
-        return {
-          bot_id,
-          queue_name,
-          checkpoint: String(fromCheckpoints.checkpoint ?? ""),
-          updated_at: fromCheckpoints.updated_at,
-          ...fromCheckpoints,
-        };
-      }
-      const fromReaders = (meta.readers ?? []).find(
-        (r) => (r.bot_id ?? "") === bot_id,
+      const node = res.data ?? {};
+      const saved = Object.entries(node.position ?? {}).find(
+        ([queue]) => normalizeQueueName(queue) === normalizeQueueName(queue_name),
       );
-      if (fromReaders) {
-        return {
-          bot_id,
-          queue_name,
-          checkpoint: String(fromReaders.checkpoint ?? ""),
-          ...fromReaders,
-        };
+      if (node.kind !== "rstreams" || !saved) {
+        throw new LoxtepError(`Bot ${bot_id} does not read queue ${queue_name}`, {
+          code: "not_a_reader",
+          details: { bot_id, queue_name },
+        });
       }
       return {
         bot_id,
         queue_name,
-        checkpoint: "",
+        checkpoint: saved[1],
+        paused: node.paused,
+        idle: node.idle,
+        ...(node.archived ? { archived: true } : {}),
       };
     },
 

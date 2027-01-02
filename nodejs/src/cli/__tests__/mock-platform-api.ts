@@ -532,14 +532,19 @@ export function createDefaultPlatformRoutes(): RouteHandler {
       );
     }
 
+    if (method === 'GET' && pathname.startsWith(resolvedPlatformPath('/observe/source-checkpoint/'))) {
+      return jsonResponse(
+        successEnvelope({
+          kind: 'rstreams',
+          location: 'node',
+          position: { [`queue:${MOCK_IDS.queue_name}`]: null },
+          paused: false,
+          idle: false,
+        })
+      );
+    }
+
     if (method === 'GET' && pathname.startsWith(resolvedPlatformPath('/observe/queues'))) {
-      if (pathname.includes('/checkpoint')) {
-        return jsonResponse({
-          queue_name: MOCK_IDS.queue_name,
-          bot_id: MOCK_IDS.bot_id,
-          checkpoint: '0',
-        });
-      }
       return jsonResponse(
         successEnvelope({
           queues: [
