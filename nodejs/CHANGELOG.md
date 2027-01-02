@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `client.observe.get_reader_checkpoint`, `client.build.data_products.get_reader_checkpoint` and `loxtep queue checkpoint` return the bot's saved read position from `GET /observe/source-checkpoint/{bot_id}`, including for archived bots. `checkpoint` is `null` when the bot reads the queue and has no saved position; the type is `string | null`. A queue the bot does not read throws `not_a_reader`. (LoxtepInc/loxtep#6559)
+
 ## [0.15.22] - 2027-01-02
 
 ### Added

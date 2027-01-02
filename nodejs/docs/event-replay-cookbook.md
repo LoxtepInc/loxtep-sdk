@@ -107,7 +107,9 @@ for await (const payload of mapStream(
 
 Use `client.observe.get_reader_checkpoint()` to get the last checkpoint for a
 queue and bot, then pass it as `checkpoint` (or `start`) when opening a reader or
-replaying so you resume from that position.
+replaying so you resume from that position. `checkpoint` is `null` when the bot
+reads the queue and has no saved position. A queue the bot does not read throws
+`not_a_reader`.
 
 ```ts
 const checkpoint = await client.observe.get_reader_checkpoint(
@@ -118,7 +120,7 @@ const checkpoint = await client.observe.get_reader_checkpoint(
 const reader = await client.observe.open_reader({
   bot_id: 'dev-bot-process',
   queue_name: 'dev-app-notification-requested',
-  options: { checkpoint: checkpoint.checkpoint, batch_size: 100 },
+  options: { checkpoint: checkpoint.checkpoint ?? undefined, batch_size: 100 },
 });
 
 for await (const event of reader.read()) {

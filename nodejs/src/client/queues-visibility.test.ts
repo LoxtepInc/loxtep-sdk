@@ -22,9 +22,6 @@ describe('queue visibility', () => {
       instance_id: 'instance-a',
     });
     expect(meta.checkpoints).toBeUndefined();
-    await expect(api.get_reader_checkpoint('q-events', 'bot-1')).rejects.toMatchObject({
-      code: 'empty_on_selected_instance',
-    });
   });
 
   it('marks a name absent from a non-empty instance list as not_visible', async () => {
@@ -35,17 +32,54 @@ describe('queue visibility', () => {
     expect(meta.visibility).toBe('not_visible');
     expect(meta.instance_id).toBe('instance-b');
     expect(meta.checkpoints).toBeUndefined();
-    await expect(api.get_reader_checkpoint('q-events', 'bot-1')).rejects.toMatchObject({
-      code: 'not_visible',
-    });
   });
 
   it('returns the queue that is visible on the selected instance', async () => {
-    const api = createQueuesApi(
-      http({ queues: [{ queue_name: 'q-events', checkpoints: [{ bot_id: 'bot-1', checkpoint: 'z/4' }] }] }, 'instance-a')
-    );
-    const checkpoint = await api.get_reader_checkpoint('q-events', 'bot-1');
-    expect(checkpoint.checkpoint).toBe('z/4');
+    const api = createQueuesApi(http({ queues: [{ queue_name: 'q-events' }] }, 'instance-a'));
+    expect(await api.get_queue_metadata('q-events')).toEqual({ queue_name: 'q-events' });
+  });
+});
+
+describe('get_reader_checkpoint', () => {
+  const eid = 'z/2026/12/31/00/00/1798675200000-0000001';
+  const node = (data: Record<string, unknown>) =>
+    http({ success: true, data: { kind: 'rstreams', location: 'node', paused: false, idle: false, ...data } });
+
+  it.each([
+    ['q-events', 'bot-1'],
+    ['queue:q-events', 'bot:bot-1'],
+    ['Q-Events', 'bot-1'],
+  ])('returns the saved position for %s and %s', async (queue, bot) => {
+    const client = node({ position: { 'queue:other': 'z/9', 'queue:q-events': eid } });
+    const result = await createQueuesApi(client).get_reader_checkpoint(queue, bot);
+    expect(client.get).toHaveBeenCalledWith('/observe/source-checkpoint/bot-1');
+    expect(result).toEqual({ bot_id: bot, queue_name: queue, checkpoint: eid, paused: false, idle: false });
+  });
+
+  it('returns null for a configured queue with no saved position', async () => {
+    const api = createQueuesApi(node({ position: { 'queue:q-events': null } }));
+    expect((await api.get_reader_checkpoint('q-events', 'bot-1')).checkpoint).toBeNull();
+  });
+
+  it('marks an archived reader', async () => {
+    const api = createQueuesApi(node({ archived: true, position: { 'q-events': eid } }));
+    expect(await api.get_reader_checkpoint('q-events', 'bot-1')).toMatchObject({ checkpoint: eid, archived: true });
+  });
+
+  it.each([
+    ['a queue the bot does not read', { position: { 'queue:other': eid } }],
+    ['a source node', { kind: 'native_source', checkpoint: null }],
+  ])('throws not_a_reader for %s', async (_name, data) => {
+    await expect(createQueuesApi(node(data)).get_reader_checkpoint('q-events', 'bot-1')).rejects.toMatchObject({
+      code: 'not_a_reader',
+    });
+  });
+
+  it('passes a failed read through', async () => {
+    const client = http({});
+    const failure = new Error('Source node is unavailable');
+    (client.get as jest.Mock).mockRejectedValue(failure);
+    await expect(createQueuesApi(client).get_reader_checkpoint('q-events', 'bot-1')).rejects.toBe(failure);
   });
 });
 

@@ -47,8 +47,12 @@ export interface QueueMetadata {
 export interface ReaderCheckpoint {
   bot_id: string;
   queue_name: string;
-  checkpoint: string;
-  updated_at?: string;
+  /** Saved read position, or null when the bot reads this queue and has no saved position. */
+  checkpoint: string | null;
+  paused?: boolean;
+  idle?: boolean;
+  /** Set for an archived bot. It is not running, so its position does not advance. */
+  archived?: boolean;
   [key: string]: unknown;
 }
 

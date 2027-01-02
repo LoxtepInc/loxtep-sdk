@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `observe.get_reader_checkpoint` and `build.data_products.get_reader_checkpoint` return the bot's saved read position from `GET /observe/source-checkpoint/{bot_id}` on the client's `instance_id`, on the sync and async clients. `checkpoint` is `None` when the bot reads the queue and has no saved position. A queue the bot does not read raises `LoxtepError` with code `not_a_reader`. A data product with no deployed queue raises `ValueError`. (LoxtepInc/loxtep#6559)
+
 ## [0.12.12] — 2027-01-02
 
 ### Added

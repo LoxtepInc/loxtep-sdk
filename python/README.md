@@ -313,7 +313,7 @@ Delivery sink bindings — how a data product delivers data to external systems
 | `query(id, sql)` | Run SQL against a data product |
 | `list_tables(id)` | List tables in a data product |
 | `get_queue_info(id)` | Get queue info for a data product |
-| `get_reader_checkpoint(id, bot_id)` | Get reader checkpoint for a bot |
+| `get_reader_checkpoint(id, bot_id)` | Saved read position for a bot on the product's queue. `checkpoint` is `None` when nothing is saved |
 | `stream(id, *, start, batch_size)` | Stream events (sync generator) |
 | `replay(id, *, start, batch_size)` | Replay events (sync generator) |
 

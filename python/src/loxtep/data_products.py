@@ -52,6 +52,13 @@ def _deployment_queue_name(asset: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _require_queue_name(id: str, asset: Any) -> str:
+    queue_name = _deployment_queue_name(asset) if isinstance(asset, dict) else None
+    if not queue_name:
+        raise ValueError(f"Data product {id} has no deployment_bindings.queue_name; deploy the workflow first")
+    return queue_name
+
+
 def _semantic_base(data_product_id: str) -> str:
     encoded = quote(str(data_product_id), safe="")
     return f"/dataproducts/dataproducts/{encoded}/semantic-inference"
@@ -394,12 +401,8 @@ class DataProductsApi:
         return res.get("data", res)
 
     def get_reader_checkpoint(self, id: str, bot_id: str) -> dict[str, Any]:
-        if self._get_reader_checkpoint:
-            return (
-                self._get_reader_checkpoint(id, bot_id)
-                if callable(self._get_reader_checkpoint)
-                else {}
-            )
+        if self._get_reader_checkpoint and callable(self._get_reader_checkpoint):
+            return self._get_reader_checkpoint(_require_queue_name(id, self.get(id)), bot_id)
         res = self._http.get(f"/dataproducts/{id}/queue/checkpoint?bot_id={bot_id}")
         return res.get("data", res)
 
@@ -717,11 +720,7 @@ class AsyncDataProductsApi:
 
     async def get_reader_checkpoint(self, id: str, bot_id: str) -> dict[str, Any]:
         if self._get_reader_checkpoint and callable(self._get_reader_checkpoint):
-            asset = await self.get(id)
-            queue_name = _deployment_queue_name(asset) if isinstance(asset, dict) else None
-            if not queue_name:
-                return {}
-            out = self._get_reader_checkpoint(queue_name, bot_id)
+            out = self._get_reader_checkpoint(_require_queue_name(id, await self.get(id)), bot_id)
             return await out if hasattr(out, "__await__") else out
         res = await self._http.get(f"/dataproducts/{id}/queue/checkpoint?bot_id={bot_id}")
         return res.get("data", res)

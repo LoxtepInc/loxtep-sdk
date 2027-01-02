@@ -36,8 +36,9 @@ def signed_request_parts(
     get_token: Optional[Callable[..., Any]],
     credentials: Optional[Mapping[str, str]],
     region: str,
+    extra_headers: Optional[Mapping[str, str]] = None,
 ) -> tuple[dict[str, str], Optional[bytes]]:
-    headers = _jwt_headers(get_token)
+    headers = {**_jwt_headers(get_token), **(extra_headers or {})}
     content: Optional[bytes] = None
     body_str: Optional[str] = None
     if body is not None:
@@ -109,7 +110,11 @@ class LoxtepHttpClient:
         return _jwt_headers(self._get_token)
 
     def _signed_request(
-        self, method: str, url: str, body: Optional[dict[str, Any]]
+        self,
+        method: str,
+        url: str,
+        body: Optional[dict[str, Any]],
+        extra_headers: Optional[Mapping[str, str]] = None,
     ) -> tuple[dict[str, str], Optional[bytes]]:
         return signed_request_parts(
             method=method,
@@ -118,6 +123,7 @@ class LoxtepHttpClient:
             get_token=self._get_token,
             credentials=self._credentials,
             region=self._region,
+            extra_headers=extra_headers,
         )
 
     def _capture_rate_limit(self, response: httpx.Response) -> None:
@@ -150,13 +156,14 @@ class LoxtepHttpClient:
         path: str,
         body: Optional[dict[str, Any]] = None,
         retry_count: int = 0,
+        headers: Optional[Mapping[str, str]] = None,
     ) -> Any:
         url = self._build_url(path)
-        headers, content = self._signed_request(method, url, body)
+        signed_headers, content = self._signed_request(method, url, body, headers)
         resp = self._client.request(
             method,
             url,
-            headers=headers,
+            headers=signed_headers,
             content=content,
         )
         request_id = resp.headers.get("x-request-id")
@@ -169,14 +176,14 @@ class LoxtepHttpClient:
             if _is_retryable(resp.status_code) and retry_count < MAX_RETRIES:
                 import time
                 time.sleep(INITIAL_BACKOFF * (2**retry_count))
-                return self._request(method, path, body, retry_count + 1)
+                return self._request(method, path, body, retry_count + 1, headers)
             raise parse_http_error(resp.status_code, parsed, request_id)
 
         self._capture_rate_limit(resp)
         return parsed
 
-    def get(self, path: str) -> Any:
-        return self._request("GET", path)
+    def get(self, path: str, *, headers: Optional[Mapping[str, str]] = None) -> Any:
+        return self._request("GET", path, headers=headers)
 
     def post(self, path: str, body: Optional[dict[str, Any]] = None) -> Any:
         return self._request("POST", path, body)
@@ -229,7 +236,11 @@ class AsyncLoxtepHttpClient:
         return _jwt_headers(self._get_token)
 
     def _signed_request(
-        self, method: str, url: str, body: Optional[dict[str, Any]]
+        self,
+        method: str,
+        url: str,
+        body: Optional[dict[str, Any]],
+        extra_headers: Optional[Mapping[str, str]] = None,
     ) -> tuple[dict[str, str], Optional[bytes]]:
         return signed_request_parts(
             method=method,
@@ -238,6 +249,7 @@ class AsyncLoxtepHttpClient:
             get_token=self._get_token,
             credentials=self._credentials,
             region=self._region,
+            extra_headers=extra_headers,
         )
 
     def _capture_rate_limit(self, response: httpx.Response) -> None:
@@ -270,13 +282,14 @@ class AsyncLoxtepHttpClient:
         path: str,
         body: Optional[dict[str, Any]] = None,
         retry_count: int = 0,
+        headers: Optional[Mapping[str, str]] = None,
     ) -> Any:
         url = self._build_url(path)
-        headers, content = self._signed_request(method, url, body)
+        signed_headers, content = self._signed_request(method, url, body, headers)
         resp = await self._client.request(
             method,
             url,
-            headers=headers,
+            headers=signed_headers,
             content=content,
         )
         request_id = resp.headers.get("x-request-id")
@@ -289,14 +302,14 @@ class AsyncLoxtepHttpClient:
             if _is_retryable(resp.status_code) and retry_count < MAX_RETRIES:
                 import asyncio
                 await asyncio.sleep(INITIAL_BACKOFF * (2**retry_count))
-                return await self._request(method, path, body, retry_count + 1)
+                return await self._request(method, path, body, retry_count + 1, headers)
             raise parse_http_error(resp.status_code, parsed, request_id)
 
         self._capture_rate_limit(resp)
         return parsed
 
-    async def get(self, path: str) -> Any:
-        return await self._request("GET", path)
+    async def get(self, path: str, *, headers: Optional[Mapping[str, str]] = None) -> Any:
+        return await self._request("GET", path, headers=headers)
 
     async def post(self, path: str, body: Optional[dict[str, Any]] = None) -> Any:
         return await self._request("POST", path, body)

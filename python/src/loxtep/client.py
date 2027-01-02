@@ -202,7 +202,7 @@ class LoxtepClient:
         )
         http_box["http"] = self._http
         self._stream_config = resolve_stream_config(streams_with_region(streams, region) or streams)
-        queues = QueuesApi(self._http)
+        queues = QueuesApi(self._http, instance_id=instance_id)
         triggers = TriggersApi(self._http, project_id=project_id, instance_id=instance_id)
         workflows = WorkflowsApi(
             self._http, stream_config=self._stream_config, project_id=project_id, instance_id=instance_id
@@ -395,7 +395,7 @@ class AsyncLoxtepClient:
             region=region,
         )
         http_box["http"] = self._http
-        queues = AsyncQueuesApi(self._http)
+        queues = AsyncQueuesApi(self._http, instance_id=instance_id)
         triggers = AsyncTriggersApi(self._http, project_id=project_id, instance_id=instance_id)
         workflows = AsyncWorkflowsApi(
             self._http, stream_config=self._stream_config, project_id=project_id, instance_id=instance_id
@@ -407,7 +407,7 @@ class AsyncLoxtepClient:
         data_products = AsyncDataProductsApi(
             self._http,
             get_queue_metadata=None,
-            get_reader_checkpoint=None,
+            get_reader_checkpoint=queues.get_reader_checkpoint,
             stream_config=self._stream_config,
             get_aws_credentials=lambda: self._aws_credentials,
         )
