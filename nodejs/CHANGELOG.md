@@ -2,13 +2,20 @@
 
 ## Unreleased
 
+## [0.15.22] - 2027-01-02
+
 ### Added
 
 - `client.define.shapes.discard` drops one Shape draft from review. It PUTs `{ status: "discarded", expected_updated_at }` to `/semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`. `expected_updated_at` is the `updated_at` the caller read. Other drafts and the published version stay. Part of LoxtepInc/loxtep#6504.
+- `loxtep lint` checks external Shape pins with a strict publication preview.
 
 ### Fixed
 
 - `client.build.triggers.list` sends the configured instance as the `instance_id` query parameter on `GET /workflows/projects/{project_id}/entities`. The platform reads that query value when opening project workspace storage; `x-loxtep-instance-id` is not used on this route. (LoxtepInc/loxtep#6513)
+- Workflow graph reads send the configured instance as `instance_id`.
+- `loxtep push` includes `quality-rules/<id>.json` in the workflow bundle.
+- Deploy-token signing stays separate from interactive credentials.
+- Consumption suggestions use the in-service path once, so the gateway does not double `/dataproducts`. (LoxtepInc/loxtep#6533)
 
 ## [0.15.21] - 2027-01-01
 
